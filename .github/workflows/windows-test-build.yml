@@ -2,6 +2,9 @@ name: Windows test package
 
 on:
   workflow_dispatch:
+  push:
+    branches:
+      - build/windows-package-20261210
 
 permissions:
   contents: read
