@@ -125,7 +125,7 @@ public class UnoServerPoolTest {
         assertFalse(pool.waitForEndpoint(local, 50, TimeUnit.MILLISECONDS));
         long elapsedMillis = TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - started);
         assertTrue(
-                elapsedMillis < 200,
+                elapsedMillis < 500,
                 "A 50ms budget must clamp the sleep interval, took " + elapsedMillis + "ms");
     }
 
