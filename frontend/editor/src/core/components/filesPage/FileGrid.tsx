@@ -1310,6 +1310,7 @@ const FileCard = React.memo(function FileCard({
       onDoubleClick={onDoubleClick}
       onContextMenu={handleContextMenu}
       onKeyDown={(e) => {
+        if (e.target !== e.currentTarget || e.repeat) return;
         if (e.key === " " && selectionOnly) {
           e.preventDefault();
           if (!disabledReason) actions.selectFile(file.id, e.shiftKey, true);
@@ -1973,6 +1974,7 @@ const FileRow = React.memo(function FileRow({
         kebabRef.current?.click();
       }}
       onKeyDown={(e) => {
+        if (e.target !== e.currentTarget || e.repeat) return;
         if (e.key === " " && selectionOnly) {
           e.preventDefault();
           if (!disabledReason) actions.selectFile(file.id, e.shiftKey, true);
@@ -2064,12 +2066,6 @@ const FileRow = React.memo(function FileRow({
         />
         <DiskLinkBadge file={file} compact />
         <PolicyBadgeRow policies={badges} />
-        {isInWorkspace && (
-          <span className="files-page-row-open-pill">
-            <span className="files-page-card-open-dot" />
-            {t("filesPage.inWorkspace", "Open")}
-          </span>
-        )}
       </span>
       <span role="gridcell" className="files-page-col-type">
         {ext || t("filesPage.file", "File")}
@@ -2082,6 +2078,12 @@ const FileRow = React.memo(function FileRow({
       </span>
       {!selectionOnly && (
         <span role="gridcell" className="files-page-list-status">
+          {isInWorkspace && !processingState && (
+            <span className="files-page-row-open-pill">
+              <span className="files-page-card-open-dot" />
+              {t("filesPage.inWorkspace", "Open")}
+            </span>
+          )}
           <FileStateBadge
             state={processingState}
             onRetry={() => actions.retryFile(file.name)}
@@ -2159,6 +2161,7 @@ const DiskFileCard = React.memo(function DiskFileCard({
       }}
       onDoubleClick={onOpen}
       onKeyDown={(e) => {
+        if (e.target !== e.currentTarget || e.repeat) return;
         if (e.key === " " && selectionOnly) {
           e.preventDefault();
           if (!locked) actions.selectDiskFile(entry, e.shiftKey);
@@ -2309,6 +2312,7 @@ const DiskFileRow = React.memo(function DiskFileRow({
       className={`files-page-list-row${locked ? " is-locked" : ""}${isSelected ? " is-selected" : ""}`}
       onDoubleClick={onOpen}
       onKeyDown={(e) => {
+        if (e.target !== e.currentTarget || e.repeat) return;
         if (e.key === " " && selectionOnly) {
           e.preventDefault();
           if (!locked) actions.selectDiskFile(entry, e.shiftKey);

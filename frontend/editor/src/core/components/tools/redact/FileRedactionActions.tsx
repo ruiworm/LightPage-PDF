@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { Select, Switch } from "@mantine/core";
 import { useTranslation } from "react-i18next";
 import { useFileRedaction } from "@app/contexts/FileRedactionContext";
@@ -7,7 +7,13 @@ import { ActionIcon } from "@app/ui/ActionIcon";
 import { Icon } from "@app/ui/Icon";
 import type { AliasRecoveryInput } from "@app/services/fileRedaction/recovery";
 
-export default function FileRedactionActions() {
+export default function FileRedactionActions({
+  folder,
+  children,
+}: {
+  folder?: import("@app/services/fileRedaction/restoreFolder").RestoreFolder;
+  children?: ReactNode;
+}) {
   const { t } = useTranslation();
   const session = useFileRedaction();
   const active = session.documents.find(
@@ -30,18 +36,44 @@ export default function FileRedactionActions() {
 
   const exportSelected = async (all: boolean) => {
     if (exporting || savingRecovery || session.busy) return;
+    const ids = all
+      ? session.documents.map((doc) => doc.id)
+      : active
+        ? [active.id]
+        : [];
+    const relevant = session.hits.filter((hit) => ids.includes(hit.documentId));
+    const pending = relevant.filter((hit) => hit.review).length;
+    const selected = relevant.filter((hit) => hit.selected).length;
+    if (
+      (pending > 0 || selected === 0) &&
+      !window.confirm(
+        t("fileRedaction.exportConfirm", {
+          selected,
+          pending,
+          count: ids.length,
+        }),
+      )
+    )
+      return;
     setExporting(true);
     setMessage("");
     setRecovery([]);
+    setLastExport(null);
     const recoverable = session.settings.method === "alias";
     const recoveryInputs: AliasRecoveryInput[] = [];
     try {
+      const reversible = session.settings.method === "reversible";
+      if (reversible) {
+        try {
+          if (!folder) throw Error();
+          await folder.authorize();
+        } catch {
+          setMessage(t("fileRedaction.errors.BLACKOUT_WRITE"));
+          return;
+        }
+      }
       const files = await session.exportFiles(
-        all
-          ? session.documents.map((doc) => doc.id)
-          : active
-            ? [active.id]
-            : [],
+        ids,
         recoverable
           ? (source, redacted) =>
               recoveryInputs.push({
@@ -60,6 +92,7 @@ export default function FileRedactionActions() {
                   })),
               })
           : undefined,
+        folder,
       );
       if (!files.length) return;
       let blob: Blob = files[0];
@@ -86,7 +119,10 @@ export default function FileRedactionActions() {
       anchor.download = name;
       anchor.click();
       setRecovery(recoveryInputs);
-      setMessage(t("fileRedaction.exported", { count: files.length }));
+      setMessage(
+        t("fileRedaction.exported", { count: files.length }) +
+          (reversible ? t("fileRedaction.blackout.saved") : ""),
+      );
     } catch {
       setMessage(t("fileRedaction.errors.EXPORT_FAILED"));
     } finally {
@@ -97,6 +133,8 @@ export default function FileRedactionActions() {
   const saveRecovery = async () => {
     if (!recovery.length || exporting || savingRecovery || session.busy) return;
     setSavingRecovery(true);
+    setMessage("");
+    setLastExport(null);
     try {
       const { createAliasRecovery } =
         await import("@app/services/fileRedaction/recovery");
@@ -227,6 +265,19 @@ export default function FileRedactionActions() {
           ))}
         </div>
       )}
+      {children}
+      {active && (
+        <p className="file-redaction-note" role="status">
+          {t("fileRedaction.exportSummary", {
+            selected: session.hits.filter(
+              (hit) => hit.documentId === active.id && hit.selected,
+            ).length,
+            pending: session.hits.filter(
+              (hit) => hit.documentId === active.id && hit.review,
+            ).length,
+          })}
+        </p>
+      )}
       <div className="file-redaction-export-actions">
         <Button
           size="sm"
@@ -236,19 +287,21 @@ export default function FileRedactionActions() {
         >
           {t("fileRedaction.export")}
         </Button>
-        <Button
-          size="sm"
-          variant="secondary"
-          disabled={
-            !session.documents.length ||
-            session.busy ||
-            exporting ||
-            savingRecovery
-          }
-          onClick={() => void exportSelected(true)}
-        >
-          {t("fileRedaction.exportAll")}
-        </Button>
+        {session.documents.length > 1 && (
+          <Button
+            size="sm"
+            variant="secondary"
+            disabled={
+              !session.documents.length ||
+              session.busy ||
+              exporting ||
+              savingRecovery
+            }
+            onClick={() => void exportSelected(true)}
+          >
+            {t("fileRedaction.exportAll")}
+          </Button>
+        )}
       </div>
       {recovery.length > 0 && (
         <>

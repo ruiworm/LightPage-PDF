@@ -453,7 +453,9 @@ export function paintRedactions(
   hits: RedactionHit[],
   replacements: Map<string, string>,
   method: RedactionSettings["method"],
+  capture?: (rect: RedactionRect) => void,
 ): void {
+  if (method === "reversible") method = "blackout";
   const context = canvas.getContext("2d")!;
   const sx = canvas.width / page.width,
     sy = canvas.height / page.height;
@@ -502,6 +504,18 @@ export function paintRedactions(
               bottom = Math.min(bottom, neighbor.y);
           }
         }
+      if (capture) {
+        const x = Math.floor(left * sx),
+          y = Math.floor(top * sy);
+        const width = Math.min(canvas.width, Math.ceil(right * sx)) - x;
+        const height = Math.min(canvas.height, Math.ceil(bottom * sy)) - y;
+        if (width <= 0 || height <= 0)
+          throw Error("HIT_COORDINATES_UNAVAILABLE");
+        capture({ x, y, width, height });
+        context.fillStyle = "black";
+        context.fillRect(x, y, width, height);
+        continue;
+      }
       context.fillStyle =
         method === "blackout" || hit.category === "region" ? "black" : "white";
       context.fillRect(
@@ -549,7 +563,13 @@ export async function exportRedactionDocument(
   settings: RedactionSettings,
   signal: AbortSignal,
   progress: ProgressCallback,
+  folder?: import("@app/services/fileRedaction/restoreFolder").RestoreFolder,
 ): Promise<File> {
+  if (settings.method === "reversible") {
+    if (document.kind !== "pdf" || !/\.pdf$/i.test(document.file.name))
+      throw Error("BLACKOUT_PDF");
+    if (!folder) throw Error("BLACKOUT_WRITE");
+  }
   const ownHits = hits.filter((hit) => hit.documentId === document.id);
   const basename = document.file.name.replace(/\.[^.]+$/, "");
   if (document.table) {
@@ -614,6 +634,12 @@ export async function exportRedactionDocument(
   }
   const { PDFDocument } = await import("@cantoo/pdf-lib");
   const output = await PDFDocument.create();
+  const archive =
+    settings.method === "reversible"
+      ? new (
+          await import("@app/services/fileRedaction/blackout")
+        ).BlackoutArchive()
+      : undefined;
   // Fresh raster pages carry no source text layer, attachments, revisions, or metadata.
   for (const page of document.pages) {
     throwIfAborted(signal);
@@ -624,24 +650,30 @@ export async function exportRedactionDocument(
       total: document.pages.length,
     });
     const canvas = await renderRedactionPage(document, page, 2);
+    const target = output.addPage([page.width, page.height]);
     paintRedactions(
       canvas,
       page,
       ownHits.filter((hit) => hit.pageIndex === page.index),
       replacements,
       settings.method,
+      archive?.capture(canvas, target),
     );
     const image = await output.embedPng(
       await (await canvasBlob(canvas)).arrayBuffer(),
     );
-    output
-      .addPage([page.width, page.height])
-      .drawImage(image, { x: 0, y: 0, width: page.width, height: page.height });
+    target.drawImage(image, {
+      x: 0,
+      y: 0,
+      width: page.width,
+      height: page.height,
+    });
     canvas.width = 0;
     canvas.height = 0;
   }
   throwIfAborted(signal);
   const bytes = await output.save();
+  if (archive && folder) await archive.save(folder);
   return new File([new Uint8Array(bytes).buffer], `${basename}_脱敏.pdf`, {
     type: "application/pdf",
   });

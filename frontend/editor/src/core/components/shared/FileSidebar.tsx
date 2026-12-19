@@ -34,7 +34,8 @@ import {
   useIndexedDB,
   useIndexedDBRevision,
 } from "@app/contexts/IndexedDBContext";
-import type { StirlingFileStub } from "@app/types/fileContext";
+import { createQuickKey, type StirlingFileStub } from "@app/types/fileContext";
+import { pendingFilePathMappings } from "@app/services/pendingFilePathMappings";
 import type { FileId } from "@app/types/file";
 import { FileItem } from "@app/components/shared/FileSidebarFileItem";
 import { useLabelName } from "@app/data/labelDisplay";
@@ -130,6 +131,24 @@ function BulkAddProgressRow() {
       </div>
     </div>
   );
+}
+
+// Browser file handles lack paths. Metadata alone cannot distinguish two same-size copies.
+async function sameContents(a: File, b: File) {
+  if (a.size !== b.size) return false;
+  const chunk = 1024 * 1024;
+  for (let offset = 0; offset < a.size; offset += chunk) {
+    const [left, right] = await Promise.all(
+      [a, b].map(
+        async (file) =>
+          new Uint8Array(
+            await file.slice(offset, offset + chunk).arrayBuffer(),
+          ),
+      ),
+    );
+    if (left.some((byte, index) => byte !== right[index])) return false;
+  }
+  return true;
 }
 
 /** Isolates library-state subscriptions from the sidebar used by every workspace. */
@@ -768,6 +787,42 @@ const FileSidebar = forwardRef<HTMLDivElement, FileSidebarProps>(
         if (files.length === 0) return;
         if (onUploadFiles) {
           await onUploadFiles(files);
+        } else if (currentWorkbench === "myFiles") {
+          const request = ++fileViewRequest.current;
+          const opened: FileId[] = [];
+          for (const file of files) {
+            const path = await pendingFilePathMappings.get(file);
+            const key = createQuickKey(file);
+            const candidates = selectors
+              .getStirlingFileStubs()
+              .filter((stub) => !stub.dataUnavailable && stub.quickKey === key);
+            let match = path
+              ? candidates.find((stub) => stub.localFilePath === path)
+              : undefined;
+            if (!path) {
+              for (const stub of candidates) {
+                const existing = selectors.getFile(stub.id);
+                if (!existing || stub.localFilePath) continue;
+                if (await sameContents(file, existing)) {
+                  match = stub;
+                  break;
+                }
+              }
+            }
+            if (request !== fileViewRequest.current) return;
+            if (match) opened.push(match.id);
+            else {
+              const added = await addFiles([file], {
+                selectFiles: false,
+                allowDuplicates: true,
+              });
+              opened.push(...added.map((item) => item.fileId));
+            }
+          }
+          if (opened.length && request === fileViewRequest.current) {
+            fileActions.setSelectedFiles([...new Set(opened)]);
+            setPendingViewFileId(opened[0]);
+          }
         } else {
           const added = await addFiles(files);
           // A tool that pinned its own workbench surface owns it - switching to
@@ -777,39 +832,81 @@ const FileSidebar = forwardRef<HTMLDivElement, FileSidebarProps>(
           }
         }
       },
-      [addFiles, navActions, isMultiTool, onUploadFiles, currentWorkbench],
+      [
+        addFiles,
+        fileActions,
+        selectors,
+        isMultiTool,
+        onUploadFiles,
+        currentWorkbench,
+      ],
     );
 
-    const handleNativeFilePick = useCallback(
-      async (e: React.ChangeEvent<HTMLInputElement>) => {
-        await ingestFiles(Array.from(e.target.files ?? []));
-        e.target.value = "";
+    const reportOpenError = useCallback(
+      (err: unknown) => {
+        console.error("[FileSidebar] Native file pick failed", err);
+        alert({
+          alertType: "error",
+          title: t("fileSidebar.uploadFailedTitle", "Upload failed"),
+          body:
+            err instanceof Error
+              ? err.message
+              : t(
+                  "fileSidebar.uploadFailedBody",
+                  "Could not add the selected files.",
+                ),
+          isPersistentPopup: false,
+        });
       },
-      [ingestFiles],
+      [t],
     );
-
+    const openPickedFiles = useCallback(
+      (files: File[]) => {
+        if (!files.length) return;
+        const apply = () => {
+          void ingestFiles(files).catch(reportOpenError);
+        };
+        if (currentWorkbench === "myFiles") requestNavigation(apply);
+        else apply();
+      },
+      [ingestFiles, reportOpenError, currentWorkbench, requestNavigation],
+    );
+    const handleNativeFilePick = useCallback(
+      (e: React.ChangeEvent<HTMLInputElement>) => {
+        const files = Array.from(e.target.files ?? []);
+        e.target.value = "";
+        openPickedFiles(files);
+      },
+      [openPickedFiles],
+    );
     const openNativeFilePicker = useCallback(() => {
       void openFilesFromDisk({
         onFallbackOpen: () => nativeFileInputRef.current?.click(),
       })
-        .then(ingestFiles)
-        .catch((err) => {
-          console.error("[FileSidebar] Native file pick failed", err);
-          alert({
-            alertType: "error",
-            title: t("fileSidebar.uploadFailedTitle", "Upload failed"),
-            body:
-              err instanceof Error
-                ? err.message
-                : t(
-                    "fileSidebar.uploadFailedBody",
-                    "Could not add the selected files.",
-                  ),
-            isPersistentPopup: false,
-          });
-        });
-    }, [ingestFiles, t]);
+        .then(openPickedFiles)
+        .catch(reportOpenError);
+    }, [openPickedFiles, reportOpenError]);
 
+    useEffect(() => {
+      if (currentWorkbench !== "myFiles") return;
+      const openShortcut = (event: KeyboardEvent) => {
+        if (
+          event.defaultPrevented ||
+          !(event.metaKey || event.ctrlKey) ||
+          event.key.toLowerCase() !== "o" ||
+          event.shiftKey ||
+          event.altKey ||
+          Array.from(document.querySelectorAll('[role="dialog"]')).some(
+            (dialog) => dialog.getClientRects().length > 0,
+          )
+        )
+          return;
+        event.preventDefault();
+        if (!event.repeat) openNativeFilePicker();
+      };
+      window.addEventListener("keydown", openShortcut);
+      return () => window.removeEventListener("keydown", openShortcut);
+    }, [currentWorkbench, openNativeFilePicker]);
     useEffect(() => {
       if (!onRegisterOpenFromComputer) return;
       onRegisterOpenFromComputer(openNativeFilePicker);
@@ -933,8 +1030,8 @@ const FileSidebar = forwardRef<HTMLDivElement, FileSidebarProps>(
       ...(currentWorkbench === "myFiles"
         ? [
             {
-              icon: <Icon name="plus" />,
-              label: t("fileSidebar.addFiles", "Add files"),
+              icon: <Icon name="folder-open" />,
+              label: t("fileUpload.openFile", "Open file"),
               onClick: openNativeFilePicker,
               testId: "pdf-library-add-files",
             },

@@ -275,6 +275,7 @@ export default function FileManagerView() {
   );
 
   const { visibleFolders, visibleFiles, availableTypes } = useLibraryFiles({
+    includeUnfiled: true,
     allFiles,
     currentFolderId,
     currentTab,
@@ -284,31 +285,70 @@ export default function FileManagerView() {
     typeFilter,
     diskEntries: currentLocalDirectory ? diskEntries : undefined,
   });
-  const openDiskFile = useCallback(
-    async (entry: DiskFileEntry) => {
-      try {
-        const file = await readDiskFile(entry);
-        if (!file) return;
-        clearFilesPageReturnRoute();
-        await addFiles([file], { selectFiles: true });
-        navActions.setWorkbench("viewer");
-        navigate("/");
-      } catch (err) {
-        folders.setError(
-          err instanceof Error
-            ? t("filesPage.error.openDiskFileFailedDetail", {
-                name: entry.name,
-                message: err.message,
-                defaultValue: `Could not open ${entry.name}: ${err.message}`,
-              })
-            : t("filesPage.error.openDiskFileFailed", {
-                name: entry.name,
-                defaultValue: `Could not open ${entry.name}.`,
-              }),
-        );
-      }
+  const openRequest = useRef(0);
+  useEffect(
+    () => () => {
+      openRequest.current++;
     },
-    [addFiles, navActions, navigate, folders, t],
+    [location.pathname, location.search],
+  );
+  const openDiskFile = useCallback(
+    (entry: DiskFileEntry) => {
+      requestNavigation(() => {
+        const request = ++openRequest.current;
+        const open = async () => {
+          try {
+            const existing = activeWorkspaceFiles.find(
+              (file) =>
+                file.localFilePath === entry.path && !file.dataUnavailable,
+            );
+            let id = existing?.id;
+            if (!id) {
+              const file = await readDiskFile(entry);
+              if (!file || request !== openRequest.current) return;
+              const added = await addFiles([file], {
+                selectFiles: false,
+                folderId: currentFolderId ?? undefined,
+                allowDuplicates: true,
+              });
+              id = added[0]?.fileId;
+            }
+            if (!id || request !== openRequest.current) return;
+            clearFilesPageReturnRoute();
+            fileActions.setSelectedFiles([id]);
+            setActiveFileId(id);
+            navActions.restoreWorkbench("viewer");
+            navigate(EDITOR_BASENAME);
+          } catch (err) {
+            folders.setError(
+              err instanceof Error
+                ? t("filesPage.error.openDiskFileFailedDetail", {
+                    name: entry.name,
+                    message: err.message,
+                    defaultValue: `Could not open ${entry.name}: ${err.message}`,
+                  })
+                : t("filesPage.error.openDiskFileFailed", {
+                    name: entry.name,
+                    defaultValue: `Could not open ${entry.name}.`,
+                  }),
+            );
+          }
+        };
+        void open();
+      });
+    },
+    [
+      addFiles,
+      navActions,
+      navigate,
+      folders,
+      t,
+      activeWorkspaceFiles,
+      currentFolderId,
+      requestNavigation,
+      setActiveFileId,
+      fileActions,
+    ],
   );
 
   const processingApi = useProcessingFolders();
@@ -578,13 +618,12 @@ export default function FileManagerView() {
   const lastClickedFileRef = useRef<FileId | null>(null);
   const handleSelectFile = useCallback(
     (fileId: FileId, shift: boolean, ctrl: boolean) => {
+      const anchor = lastClickedFileRef.current;
       setSelectedFileIds((prev) => {
         const next = new Set(prev);
-        if (shift && lastClickedFileRef.current) {
+        if (shift && anchor) {
           const idx = visibleFiles.findIndex((f) => f.id === fileId);
-          const lastIdx = visibleFiles.findIndex(
-            (f) => f.id === lastClickedFileRef.current,
-          );
+          const lastIdx = visibleFiles.findIndex((f) => f.id === anchor);
           if (idx >= 0 && lastIdx >= 0) {
             const [a, b] = idx < lastIdx ? [idx, lastIdx] : [lastIdx, idx];
             for (let i = a; i <= b; i += 1) {
@@ -593,25 +632,27 @@ export default function FileManagerView() {
             return next;
           }
         }
-        const inMultiSelectMode = prev.size >= 2;
-        if (ctrl || inMultiSelectMode) {
+        if (ctrl) {
           if (next.has(fileId)) next.delete(fileId);
           else next.add(fileId);
         } else {
-          const isSoleSelection = prev.size === 1 && prev.has(fileId);
           next.clear();
-          if (!isSoleSelection) next.add(fileId);
+          next.add(fileId);
         }
         return next;
       });
-      lastClickedFileRef.current = fileId;
+      if (!shift || !anchor) lastClickedFileRef.current = fileId;
     },
     [visibleFiles, setSelectedFileIds],
   );
 
   const handleContentBackgroundClick = useCallback(
     (e: React.MouseEvent<HTMLDivElement>) => {
-      if (e.target === e.currentTarget) {
+      if (
+        e.target === e.currentTarget ||
+        (e.target instanceof Element &&
+          e.target.matches(".files-page-list, .files-page-grid"))
+      ) {
         clearSelection();
       }
     },
@@ -655,7 +696,7 @@ export default function FileManagerView() {
       if (stubs.length === 0) return;
 
       const proceed = async () => {
-        clearFilesPageReturnRoute();
+        const request = ++openRequest.current;
 
         // Open workspace files directly; their bytes need no further materialization.
         const alreadyOpen = stubs.filter((stub) =>
@@ -670,6 +711,7 @@ export default function FileManagerView() {
           addFiles: fileActions.addFilesWithOptions,
           updateStub: fileActions.updateStirlingFileStub,
         });
+        if (request !== openRequest.current) return;
         if (materialized.length !== toOpen.length) {
           // Refresh successful imports even when another file fails.
           await refresh();
@@ -682,22 +724,34 @@ export default function FileManagerView() {
           });
         }
 
+        if (request !== openRequest.current) return;
+        clearFilesPageReturnRoute();
         const opened = [...alreadyOpen, ...materialized];
-        if (opened.length === 1) {
-          setActiveFileId(opened[0].id);
-          navActions.setWorkbench("viewer");
-        } else if (opened.length > 1) {
-          navActions.setWorkbench("fileEditor");
-        }
+        const first =
+          opened.find((file) => file.id === stubs[0].id) ??
+          materialized[0] ??
+          opened[0];
+        if (!first) return;
+        fileActions.setSelectedFiles(opened.map((file) => file.id));
+        setActiveFileId(first.id);
+        navActions.restoreWorkbench("viewer");
         navigate(EDITOR_BASENAME);
       };
 
       requestNavigation(() => {
-        void proceed();
+        void proceed().catch((error) =>
+          setFolderError(
+            error instanceof Error
+              ? error.message
+              : t("fileSidebar.uploadFailedBody"),
+          ),
+        );
       });
     },
     [
       fileMap,
+      setFolderError,
+      t,
       fileActions,
       setActiveFileId,
       navActions,
@@ -979,6 +1033,9 @@ export default function FileManagerView() {
     () => Array.from(selectedFileIds).filter((id) => fileMap.has(id)),
     [selectedFileIds, fileMap],
   );
+  useEffect(() => {
+    setMobileDetailsOpen(false);
+  }, [selectedFileIds]);
   // On phones, selection actions and filters compete for width.
   const mobileSelection = isMobile && selectedFiles.length > 0;
 
@@ -1102,7 +1159,7 @@ export default function FileManagerView() {
         }
         saveToServerDisabledReason={saveToServerDisabledReason ?? undefined}
         onShowDetails={
-          selectedFiles.length === 1 && isCompactDetailsViewport
+          selectedFiles.length === 1
             ? () => setMobileDetailsOpen(true)
             : undefined
         }
@@ -1161,22 +1218,44 @@ export default function FileManagerView() {
 
       <div className="files-page-body">
         <main className="files-page-main">
-          <LibraryTabs
-            currentTab={currentTab}
-            sharingEnabled={sharingEnabled}
-            onChange={setCurrentTab}
-            onOpenRoot={() => openFolder(ROOT_FOLDER_ID)}
-            rootDropHandlers={folderDropHandlers(ROOT_FOLDER_ID)}
-            breadcrumbs={<Breadcrumbs />}
-          />
+          {(isMobile || sharingEnabled) && (
+            <LibraryTabs
+              currentTab={currentTab}
+              sharingEnabled={sharingEnabled}
+              onChange={setCurrentTab}
+              onOpenRoot={() => openFolder(ROOT_FOLDER_ID)}
+              rootDropHandlers={folderDropHandlers(ROOT_FOLDER_ID)}
+              breadcrumbs={<Breadcrumbs />}
+            />
+          )}
 
           <div className="files-page-toolbar">
+            {!isMobile && !sharingEnabled && (
+              <div className="files-page-location">
+                {currentTab === "recent" ? (
+                  t("filesPage.recentFiles", "Recents")
+                ) : currentFolder ? (
+                  <Breadcrumbs />
+                ) : (
+                  t("filesPage.allFiles", "All files")
+                )}
+              </div>
+            )}
             <FilesToolbarCount
               totalCount={totalCount}
               selectedCount={selectedFiles.length}
             />
             {bulkActionsMenu && (
               <div className="files-page-selection-actions">
+                {!isMobile && (
+                  <Button
+                    size="sm"
+                    variant="secondary"
+                    onClick={() => void handleAddToWorkspace(selectedFiles)}
+                  >
+                    {t("fileUpload.open", "Open")}
+                  </Button>
+                )}
                 {bulkActionsMenu}
               </div>
             )}
@@ -1446,21 +1525,25 @@ export default function FileManagerView() {
           </div>
         </main>
 
-        {selectedFiles.length > 0 && !isCompactDetailsViewport && (
-          <FileDetailsPanel
-            selectedFileIds={selectedFiles}
-            fileMap={fileMap}
-            foldersById={foldersById}
-            onClose={() => clearSelection()}
-            onAddToWorkspace={handleAddToWorkspace}
-            onMove={promptMoveFiles}
-            onRemove={handleRemoveFiles}
-            onSaveToServer={
-              localLibrary ? undefined : (files) => setSaveToServerTarget(files)
-            }
-            saveToServerDisabledReason={saveToServerDisabledReason}
-          />
-        )}
+        {mobileDetailsOpen &&
+          selectedFiles.length === 1 &&
+          !isCompactDetailsViewport && (
+            <FileDetailsPanel
+              selectedFileIds={selectedFiles}
+              fileMap={fileMap}
+              foldersById={foldersById}
+              onClose={() => setMobileDetailsOpen(false)}
+              onAddToWorkspace={handleAddToWorkspace}
+              onMove={promptMoveFiles}
+              onRemove={handleRemoveFiles}
+              onSaveToServer={
+                localLibrary
+                  ? undefined
+                  : (files) => setSaveToServerTarget(files)
+              }
+              saveToServerDisabledReason={saveToServerDisabledReason}
+            />
+          )}
       </div>
 
       <RestoreOriginalsDialog

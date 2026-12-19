@@ -34,10 +34,12 @@ export function useLibraryFiles({
   typeFilter,
   diskEntries,
   stagedFiles,
+  includeUnfiled = false,
 }: LibraryFilters & {
   allFiles: StirlingFileStub[];
   diskEntries?: DiskFileEntry[];
   /** Uncommitted imports follow library and Recents filters without belonging to a stored folder. */
+  includeUnfiled?: boolean;
   stagedFiles?: StirlingFileStub[];
 }) {
   const { folders: folderRecords, foldersById } = useFolders();
@@ -104,7 +106,8 @@ export function useLibraryFiles({
         return allFiles.filter((f) => {
           if (currentTab === "cloud" && f.remoteStorageId == null) return false;
           const folder = f.folderId ? foldersById.get(f.folderId) : undefined;
-          if (isUnfiledLocalFile(f, foldersById)) return false;
+          if (!includeUnfiled && isUnfiledLocalFile(f, foldersById))
+            return false;
           const effectiveFolder =
             folder &&
             ((currentTab !== "cloud" && originFilter !== "cloud") ||
@@ -127,6 +130,7 @@ export function useLibraryFiles({
     }
   }, [
     allFiles,
+    includeUnfiled,
     currentFolderId,
     currentTab,
     originFilter,

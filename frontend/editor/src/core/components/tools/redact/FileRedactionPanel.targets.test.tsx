@@ -53,7 +53,7 @@ beforeEach(() => {
   mocks.selected = [mocks.files[1]];
   mocks.active = "pdf";
   mocks.errors = [];
-  mocks.analyse.mockResolvedValue(undefined);
+  mocks.analyse.mockResolvedValue(true);
   mocks.addFiles.mockResolvedValue([{ fileId: "new" }]);
 });
 afterEach(cleanup);

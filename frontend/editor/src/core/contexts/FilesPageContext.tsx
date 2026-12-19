@@ -38,7 +38,6 @@ import { useFileActions } from "@app/contexts/file/fileHooks";
 import { useDiskLinkReconcile } from "@app/hooks/useDiskLinkReconcile";
 import { useCoalescedCallback } from "@app/hooks/useCoalescedCallback";
 import { useFolders } from "@app/contexts/FolderContext";
-import { getFileOrigin } from "@app/components/filesPage/fileOrigin";
 import { useRoutedLibraryViewState } from "@app/components/filesPage/useRoutedLibraryViewState";
 import { useAppConfig } from "@app/contexts/AppConfigContext";
 import { useAuth } from "@app/auth/UseSession";
@@ -319,8 +318,8 @@ export function FilesPageProvider({ children }: { children: React.ReactNode }) {
     map.set(ROOT_FOLDER_ID, 0);
     for (const f of folders.folders) map.set(f.id, 0);
     for (const file of allFiles) {
-      const fid = file.folderId ?? null;
-      if (fid === null && getFileOrigin(file) === "local") continue;
+      const fid =
+        file.folderId && map.has(file.folderId) ? file.folderId : null;
       map.set(fid, (map.get(fid) ?? 0) + 1);
     }
     return map;

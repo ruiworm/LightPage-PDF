@@ -17,19 +17,34 @@ import type { BaseToolProps } from "@app/types/tool";
 import { Button } from "@app/ui/Button";
 import { Icon } from "@app/ui/Icon";
 import FileRedactionActions from "@app/components/tools/redact/FileRedactionActions";
+import BlackoutRestore from "@app/components/tools/redact/BlackoutRestore";
+import type { RestoreFolder } from "@app/services/fileRedaction/restoreFolder";
 import FileRedactionRestore from "@app/components/tools/redact/FileRedactionRestore";
 import "@app/components/tools/redact/FileRedaction.css";
+
+const methods: RedactionMethod[] = [
+  "blackout",
+  "reversible",
+  "alias",
+  "partial",
+  "full",
+];
 
 export default function FileRedactionPanel(_props: BaseToolProps) {
   const { t } = useTranslation();
   const session = useFileRedaction();
+  const [folder, setFolder] = useState<RestoreFolder>();
   const { selectedFiles } = useSelectedFiles();
   const { files } = useAllFiles();
   const { activeFileId, setActiveFileId } = useViewer();
   const { addFiles } = useFileContext();
   const input = useRef<HTMLInputElement>(null);
   const dictionaryInput = useRef<HTMLInputElement>(null);
-  const [tab, setTab] = useState("settings");
+  const [requestedTab, setTab] = useState("settings");
+  const tab =
+    requestedTab === "results" && !session.documents.length
+      ? "settings"
+      : requestedTab;
   const [search, setSearch] = useState("");
   const [message, setMessage] = useState("");
   const [scanError, setScanError] = useState<{
@@ -58,6 +73,7 @@ export default function FileRedactionPanel(_props: BaseToolProps) {
       session.hits.filter((hit) => hit.documentId === session.activeDocumentId),
     [session.hits, session.activeDocumentId],
   );
+  const allSelected = ownHits.every((hit) => hit.selected);
   const groups = useMemo(() => {
     const groups = new Map<string, typeof ownHits>();
     for (const hit of ownHits) {
@@ -74,124 +90,12 @@ export default function FileRedactionPanel(_props: BaseToolProps) {
 
   return (
     <div className="file-redaction-settings">
-      <p className="file-redaction-intro">{t("fileRedaction.intro")}</p>
-      <div className="file-redaction-files-row">
-        <span>
-          {t("fileRedaction.fileCount", { count: effectiveFiles.length })}
-        </span>
-        <Button
-          variant="tertiary"
-          size="sm"
-          leftSection={<Icon name="plus" size={14} />}
-          onClick={() => input.current?.click()}
-          disabled={session.busy}
-        >
-          {t("fileRedaction.addFiles")}
-        </Button>
-      </div>
-      <ul
-        className="file-redaction-targets"
-        aria-label={t("fileRedaction.fileCount", {
-          count: effectiveFiles.length,
-        })}
-      >
-        {effectiveFiles.map((file) => (
-          <li key={file.fileId}>{file.name}</li>
-        ))}
-      </ul>
-      <input
-        ref={input}
-        type="file"
-        accept=".pdf,.docx,.doc,.xlsx,.csv,.png,.jpg,.jpeg,.webp,.bmp"
-        multiple
-        hidden
-        aria-label={t("fileRedaction.addFiles")}
-        onChange={(event) => {
-          const added = Array.from(event.currentTarget.files ?? []);
-          event.currentTarget.value = "";
-          if (added.length)
-            void addFiles(added, {
-              selectFiles: true,
-              skipUploadTracking: true,
-            })
-              .then((files) => {
-                if (files[0]) setActiveFileId(files[0].fileId);
-              })
-              .catch(() => setMessage(t("fileRedaction.errors.READ_FAILED")));
-        }}
-      />
-      {currentErrors.map((error, index) => (
-        <div
-          role="alert"
-          className="file-redaction-error"
-          key={`${error.file}:${index}`}
-        >
-          <strong>{error.file}</strong>
-          <span>
-            {t(`fileRedaction.errors.${error.code}`, {
-              defaultValue: t("fileRedaction.errors.READ_FAILED"),
-            })}
-          </span>
-          <button
-            type="button"
-            onClick={session.dismissErrors}
-            aria-label={t("fileRedaction.dismiss")}
-          >
-            <Icon name="x" size={14} />
-          </button>
-        </div>
-      ))}
-      {scanError?.targets === targetSignature && (
-        <p role="alert" className="file-redaction-error">
-          {scanError.message}
-        </p>
-      )}
-      <Button
-        fullWidth
-        disabled={session.busy || !effectiveFiles.length}
-        onClick={() => {
-          setScanError(null);
-          void session
-            .analyse(effectiveFiles.map((file) => ({ file, id: file.fileId })))
-            .then(() => setTab("results"))
-            .catch(() =>
-              setScanError({
-                targets: targetSignature,
-                message: t("fileRedaction.errors.READ_FAILED"),
-              }),
-            );
-        }}
-        leftSection={<Icon name="scan-line" size={16} />}
-      >
-        {t(
-          session.documents.length
-            ? "fileRedaction.scanAgain"
-            : "fileRedaction.scan",
-        )}
-      </Button>
-      {session.busy && (
-        <div className="file-redaction-progress" role="status">
-          <span>
-            {t(
-              `fileRedaction.progress.${session.progress?.stage ?? "reading"}`,
-            )}{" "}
-            {session.progress?.page
-              ? `${session.progress.page}/${session.progress.total}`
-              : ""}
-          </span>
-          <Button variant="tertiary" size="sm" onClick={session.cancel}>
-            {t("fileRedaction.cancel")}
-          </Button>
-        </div>
-      )}
-      {session.documents.length > 0 && <FileRedactionActions />}
-      <FileRedactionRestore disabled={session.busy} />
       <div
         className="file-redaction-tabs"
         role="tablist"
         aria-label={t("fileRedaction.panelTabs")}
       >
-        {["settings", "results", "search"].map((key) => (
+        {["settings", "results", "restore"].map((key) => (
           <button
             key={key}
             type="button"
@@ -199,7 +103,11 @@ export default function FileRedactionPanel(_props: BaseToolProps) {
             id={`redaction-tab-${key}`}
             aria-controls={`redaction-panel-${key}`}
             aria-selected={tab === key}
-            onClick={() => setTab(key)}
+            disabled={key === "results" && !session.documents.length}
+            onClick={() => {
+              setTab(key);
+              setMessage("");
+            }}
           >
             {t(`fileRedaction.tabs.${key}`)}
           </button>
@@ -210,82 +118,220 @@ export default function FileRedactionPanel(_props: BaseToolProps) {
         id={`redaction-panel-${tab}`}
         aria-labelledby={`redaction-tab-${tab}`}
       >
+        <div hidden={tab === "restore"}>
+          {tab === "settings" && (
+            <>
+              {" "}
+              <div className="file-redaction-files-row">
+                <span
+                  className="file-redaction-file-name"
+                  title={
+                    effectiveFiles.length === 1
+                      ? effectiveFiles[0].name
+                      : undefined
+                  }
+                >
+                  {effectiveFiles.length === 1
+                    ? effectiveFiles[0].name
+                    : t("fileRedaction.fileCount", {
+                        count: effectiveFiles.length,
+                      })}
+                </span>
+                <Button
+                  variant="tertiary"
+                  size="sm"
+                  leftSection={<Icon name="plus" size={14} />}
+                  onClick={() => input.current?.click()}
+                  disabled={session.busy}
+                >
+                  {t("fileRedaction.addFiles")}
+                </Button>
+              </div>
+              {effectiveFiles.length > 1 && (
+                <ul
+                  className="file-redaction-targets"
+                  aria-label={t("fileRedaction.fileCount", {
+                    count: effectiveFiles.length,
+                  })}
+                >
+                  {effectiveFiles.map((file) => (
+                    <li key={file.fileId}>{file.name}</li>
+                  ))}
+                </ul>
+              )}
+              <input
+                ref={input}
+                type="file"
+                accept=".pdf,.docx,.doc,.xlsx,.csv,.png,.jpg,.jpeg,.webp,.bmp"
+                multiple
+                hidden
+                aria-label={t("fileRedaction.addFiles")}
+                onChange={(event) => {
+                  const added = Array.from(event.currentTarget.files ?? []);
+                  event.currentTarget.value = "";
+                  if (added.length)
+                    void addFiles(added, {
+                      selectFiles: true,
+                      skipUploadTracking: true,
+                    })
+                      .then((files) => {
+                        if (files[0]) setActiveFileId(files[0].fileId);
+                      })
+                      .catch(() =>
+                        setMessage(t("fileRedaction.errors.READ_FAILED")),
+                      );
+                }}
+              />
+            </>
+          )}
+          {currentErrors.map((error, index) => (
+            <div
+              role="alert"
+              className="file-redaction-error"
+              key={`${error.file}:${index}`}
+            >
+              <strong>{error.file}</strong>
+              <span>
+                {t(`fileRedaction.errors.${error.code}`, {
+                  defaultValue: t("fileRedaction.errors.READ_FAILED"),
+                })}
+              </span>
+              <button
+                type="button"
+                onClick={session.dismissErrors}
+                aria-label={t("fileRedaction.dismiss")}
+              >
+                <Icon name="x" size={14} />
+              </button>
+            </div>
+          ))}
+          {scanError?.targets === targetSignature && (
+            <p role="alert" className="file-redaction-error">
+              {scanError.message}
+            </p>
+          )}
+          {session.busy && (
+            <div className="file-redaction-progress" role="status">
+              <span>
+                {t(
+                  `fileRedaction.progress.${session.progress?.stage ?? "reading"}`,
+                )}{" "}
+                {session.progress?.page
+                  ? `${session.progress.page}/${session.progress.total}`
+                  : ""}
+              </span>
+              <Button variant="tertiary" size="sm" onClick={session.cancel}>
+                {t("fileRedaction.cancel")}
+              </Button>
+            </div>
+          )}
+
+          {tab === "results" && session.documents.length === 1 && (
+            <p
+              className="file-redaction-file-name"
+              title={session.documents[0].file.name}
+            >
+              {session.documents[0].file.name}
+            </p>
+          )}
+          <Select
+            size="sm"
+            label={t("fileRedaction.method")}
+            allowDeselect={false}
+            disabled={session.busy}
+            value={session.settings.method}
+            data={methods.map((value) => ({
+              value,
+              label: t(`fileRedaction.methods.${value}`),
+            }))}
+            onChange={(value) => {
+              const method = methods.find((item) => item === value);
+              if (method) session.updateSettings({ method });
+            }}
+          />
+          {tab === "settings" && session.settings.method !== "reversible" && (
+            <p className="file-redaction-note">
+              {t(`fileRedaction.examples.${session.settings.method}`)}
+            </p>
+          )}
+        </div>
+        <div
+          hidden={tab !== "restore" && session.settings.method !== "reversible"}
+        >
+          <BlackoutRestore
+            folder={folder}
+            onFolder={setFolder}
+            active={tab !== "restore"}
+            disabled={session.busy}
+          />
+        </div>
+        <div hidden={tab !== "restore"}>
+          <FileRedactionRestore disabled={session.busy} />
+        </div>
         {tab === "settings" && (
           <>
-            <fieldset
-              disabled={session.busy}
-              className="file-redaction-fieldset"
-            >
-              <legend>{t("fileRedaction.method")}</legend>
-              <div className="file-redaction-methods">
-                {(
-                  ["alias", "partial", "full", "blackout"] as RedactionMethod[]
-                ).map((method) => (
-                  <label key={method} className="file-redaction-method">
-                    <input
-                      type="radio"
-                      name="file-redaction-method"
-                      checked={session.settings.method === method}
-                      onChange={() => session.updateSettings({ method })}
-                    />
-                    <span>
-                      <strong>{t(`fileRedaction.methods.${method}`)}</strong>
-                      <small>{t(`fileRedaction.examples.${method}`)}</small>
-                    </span>
-                  </label>
-                ))}
-              </div>
-            </fieldset>
-            <fieldset
-              disabled={session.busy}
-              className="file-redaction-fieldset"
-            >
-              <legend>{t("fileRedaction.categoriesTitle")}</legend>
-              {CATEGORY_GROUPS.map((group) => (
-                <div key={group.key} className="file-redaction-category-group">
-                  <span>{t(`fileRedaction.groups.${group.key}`)}</span>
-                  <div>
-                    {group.categories.map((category) => (
-                      <Checkbox
-                        key={category}
-                        size="xs"
-                        label={t(`fileRedaction.categories.${category}`)}
-                        checked={session.settings.categories.includes(category)}
-                        onChange={(event) =>
-                          session.updateSettings({
-                            categories: event.currentTarget.checked
-                              ? [...session.settings.categories, category]
-                              : session.settings.categories.filter(
-                                  (key) => key !== category,
-                                ),
-                          })
-                        }
-                      />
-                    ))}
-                  </div>
-                </div>
-              ))}
-              <p className="file-redaction-note">
-                {t("fileRedaction.contextDetection")}
-              </p>
-              <Checkbox
-                size="xs"
+            <details className="file-redaction-dictionary">
+              <summary>
+                {t("fileRedaction.categoriesTitle")} ·{" "}
+                {
+                  CATEGORY_GROUPS.flatMap((group) => group.categories).filter(
+                    (category) =>
+                      session.settings.categories.includes(category),
+                  ).length
+                }
+              </summary>
+              <fieldset
+                className="file-redaction-fieldset"
                 disabled={session.busy}
-                checked={session.settings.ner !== false}
-                onChange={(event) =>
-                  session.updateSettings({ ner: event.currentTarget.checked })
-                }
-                label={t("fileRedaction.ner")}
-              />
-              <Checkbox
-                size="xs"
-                checked={session.settings.ocr}
-                onChange={(event) =>
-                  session.updateSettings({ ocr: event.currentTarget.checked })
-                }
-                label={t("fileRedaction.ocr")}
-              />
-            </fieldset>
+              >
+                {CATEGORY_GROUPS.map((group) => (
+                  <div
+                    key={group.key}
+                    className="file-redaction-category-group"
+                  >
+                    <span>{t(`fileRedaction.groups.${group.key}`)}</span>
+                    <div>
+                      {group.categories.map((category) => (
+                        <Checkbox
+                          key={category}
+                          size="xs"
+                          label={t(`fileRedaction.categories.${category}`)}
+                          checked={session.settings.categories.includes(
+                            category,
+                          )}
+                          onChange={(event) =>
+                            session.updateSettings({
+                              categories: event.currentTarget.checked
+                                ? [...session.settings.categories, category]
+                                : session.settings.categories.filter(
+                                    (key) => key !== category,
+                                  ),
+                            })
+                          }
+                        />
+                      ))}
+                    </div>
+                  </div>
+                ))}
+                <Checkbox
+                  size="xs"
+                  disabled={session.busy}
+                  checked={session.settings.ner !== false}
+                  onChange={(event) =>
+                    session.updateSettings({ ner: event.currentTarget.checked })
+                  }
+                  label={t("fileRedaction.ner")}
+                />
+                <Checkbox
+                  size="xs"
+                  checked={session.settings.ocr}
+                  onChange={(event) =>
+                    session.updateSettings({ ocr: event.currentTarget.checked })
+                  }
+                  label={t("fileRedaction.ocr")}
+                />
+              </fieldset>
+            </details>
             <details className="file-redaction-dictionary">
               <summary>{t("fileRedaction.dictionary")}</summary>
               <Textarea
@@ -369,251 +415,280 @@ export default function FileRedactionPanel(_props: BaseToolProps) {
                 {t("fileRedaction.dictionaryLocal")}
               </p>
             </details>
-            <p className="file-redaction-note">
-              {t("fileRedaction.visualRegions")}
-            </p>
+            <Button
+              fullWidth
+              disabled={session.busy || !effectiveFiles.length}
+              onClick={() => {
+                if (
+                  session.documents.length > 0 &&
+                  !window.confirm(t("fileRedaction.rescanConfirm"))
+                )
+                  return;
+                setScanError(null);
+                void session
+                  .analyse(
+                    effectiveFiles.map((file) => ({ file, id: file.fileId })),
+                  )
+                  .then((completed) => {
+                    if (completed) setTab("results");
+                  })
+                  .catch(() =>
+                    setScanError({
+                      targets: targetSignature,
+                      message: t("fileRedaction.errors.READ_FAILED"),
+                    }),
+                  );
+              }}
+              leftSection={<Icon name="scan-line" size={16} />}
+            >
+              {t(
+                session.documents.length
+                  ? "fileRedaction.scanAgain"
+                  : "fileRedaction.scan",
+              )}
+            </Button>
           </>
         )}
-        {tab === "results" && (
-          <>
-            <div className="file-redaction-result-summary">
-              {t("fileRedaction.hitCount", {
-                count: ownHits.length,
-                selected: ownHits.filter((hit) => hit.selected).length,
-              })}
-            </div>
-            <Select
-              size="xs"
-              aria-label={t("fileRedaction.filter")}
-              value={filter}
-              onChange={(value) => setFilter(value ?? "all")}
-              data={["all", "selected", "review"].map((value) => ({
-                value,
-                label: t(`fileRedaction.filters.${value}`),
-              }))}
-            />
-            <div className="file-redaction-inline-actions">
-              <Button
-                size="sm"
-                variant="tertiary"
-                disabled={session.busy || !ownHits.length}
-                onClick={() =>
-                  session.changeHits(
-                    ownHits.map((hit) => hit.id),
-                    { selected: true },
-                  )
-                }
-              >
-                {t("fileRedaction.selectAll")}
-              </Button>
-              <Button
-                size="sm"
-                variant="tertiary"
-                disabled={session.busy || !ownHits.length}
-                onClick={() =>
-                  session.changeHits(
-                    ownHits.map((hit) => hit.id),
-                    { selected: false },
-                  )
-                }
-              >
-                {t("fileRedaction.selectNone")}
-              </Button>
-            </div>
-            {!groups.length && (
-              <p className="file-redaction-empty-results">
-                {t(
-                  session.activeDocumentId
-                    ? "fileRedaction.noHits"
-                    : "fileRedaction.scanFirst",
-                )}
+        {session.documents.length > 0 && (
+          <div hidden={tab !== "results"}>
+            <FileRedactionActions folder={folder}>
+              <p className="file-redaction-note">
+                {t("fileRedaction.reviewInstructions")}
               </p>
-            )}
-            {groups.map((hits) => (
-              <div className="file-redaction-result-group" key={hits[0].id}>
-                <div className="file-redaction-result-heading">
-                  <Checkbox
-                    size="xs"
-                    disabled={session.busy}
-                    checked={hits.every((hit) => hit.selected)}
-                    indeterminate={
-                      hits.some((hit) => hit.selected) &&
-                      !hits.every((hit) => hit.selected)
-                    }
-                    aria-label={t("fileRedaction.toggleGroup", {
-                      value:
-                        hits[0].original ||
-                        t("fileRedaction.categories.region"),
-                    })}
-                    onChange={(event) =>
-                      session.changeHits(
-                        hits.map((hit) => hit.id),
-                        { selected: event.currentTarget.checked },
-                      )
-                    }
-                  />
-                  <button
-                    type="button"
-                    onClick={() => session.focusHit(hits[0])}
-                  >
+              <details className="file-redaction-dictionary">
+                <summary>{t("fileRedaction.tabs.search")}</summary>
+                <Textarea
+                  label={t("fileRedaction.searchText")}
+                  value={search}
+                  onChange={(event) => setSearch(event.currentTarget.value)}
+                  minRows={3}
+                  disabled={session.busy}
+                />
+                <Button
+                  fullWidth
+                  disabled={
+                    session.busy || !search.trim() || !session.documents.length
+                  }
+                  onClick={() =>
+                    setMessage(
+                      t("fileRedaction.searchAdded", {
+                        count: session.addSearch(search),
+                      }),
+                    )
+                  }
+                >
+                  {t("fileRedaction.addMatches")}
+                </Button>
+                <Button
+                  variant="tertiary"
+                  size="sm"
+                  disabled={!search.trim()}
+                  onClick={() =>
+                    session.updateSettings({
+                      requiredWords: [
+                        ...new Set([
+                          ...session.settings.requiredWords,
+                          search.trim(),
+                        ]),
+                      ],
+                    })
+                  }
+                >
+                  {t("fileRedaction.saveToDictionary")}
+                </Button>
+              </details>
+              {ownHits.length > 0 && (
+                <>
+                  <div className="file-redaction-result-summary">
                     <span>
-                      {hits[0].original || t("fileRedaction.categories.region")}
+                      {t("fileRedaction.hitCount", {
+                        count: ownHits.length,
+                        selected: ownHits.filter((hit) => hit.selected).length,
+                      })}
                     </span>
-                    <small>
-                      {t(`fileRedaction.categories.${hits[0].category}`)} ·{" "}
-                      {t("fileRedaction.occurrences", { count: hits.length })}
-                    </small>
-                  </button>
-                  {hits.some((hit) => hit.review) && (
-                    <button
-                      type="button"
-                      className="file-redaction-review"
-                      title={t("fileRedaction.needsReview")}
-                      aria-label={t("fileRedaction.needsReview")}
+                    <Button
+                      size="sm"
+                      variant="tertiary"
                       disabled={session.busy}
                       onClick={() =>
                         session.changeHits(
-                          hits.map((hit) => hit.id),
-                          { review: false },
+                          ownHits.map((hit) => hit.id),
+                          { selected: !allSelected },
                         )
                       }
                     >
-                      {t("fileRedaction.filters.review")}
+                      {t(
+                        allSelected
+                          ? "fileRedaction.selectNone"
+                          : "fileRedaction.selectAll",
+                      )}
+                    </Button>
+                  </div>
+                  <Select
+                    size="xs"
+                    aria-label={t("fileRedaction.filter")}
+                    value={filter}
+                    onChange={(value) => setFilter(value ?? "all")}
+                    data={["all", "selected", "review"].map((value) => ({
+                      value,
+                      label: t(`fileRedaction.filters.${value}`),
+                    }))}
+                  />
+                </>
+              )}
+              {!groups.length && (
+                <p className="file-redaction-empty-results">
+                  {t(
+                    !session.activeDocumentId
+                      ? "fileRedaction.scanFirst"
+                      : ownHits.length && filter !== "all"
+                        ? "fileRedaction.noFilteredHits"
+                        : "fileRedaction.noHits",
+                  )}
+                </p>
+              )}
+              {groups.map((hits) => (
+                <div className="file-redaction-result-group" key={hits[0].id}>
+                  <div className="file-redaction-result-heading">
+                    <Checkbox
+                      size="xs"
+                      disabled={session.busy}
+                      checked={hits.every((hit) => hit.selected)}
+                      indeterminate={
+                        hits.some((hit) => hit.selected) &&
+                        !hits.every((hit) => hit.selected)
+                      }
+                      aria-label={t("fileRedaction.toggleGroup", {
+                        value:
+                          hits[0].original ||
+                          t("fileRedaction.categories.region"),
+                      })}
+                      onChange={(event) =>
+                        session.changeHits(
+                          hits.map((hit) => hit.id),
+                          { selected: event.currentTarget.checked },
+                        )
+                      }
+                    />
+                    <button
+                      type="button"
+                      onClick={() => session.focusHit(hits[0])}
+                    >
+                      <span>
+                        {hits[0].original ||
+                          t("fileRedaction.categories.region")}
+                      </span>
+                      <small>
+                        {t(`fileRedaction.categories.${hits[0].category}`)} ·{" "}
+                        {t("fileRedaction.occurrences", { count: hits.length })}
+                      </small>
                     </button>
-                  )}
-                </div>
-                <details>
-                  <summary>{t("fileRedaction.showOccurrences")}</summary>
-                  {hits[0].source && (
-                    <p className="file-redaction-result-source">
-                      {t(`fileRedaction.sources.${hits[0].source}`)}
-                      {hits[0].source === "model" &&
-                      hits.every((hit) => !hit.selected)
-                        ? ` · ${t("fileRedaction.uncertain")}`
-                        : ""}
-                    </p>
-                  )}
-                  {session.settings.method !== "blackout" &&
-                    hits[0].category !== "region" && (
-                      <input
-                        className="file-redaction-replacement"
-                        aria-label={t("fileRedaction.replacement", {
-                          value: hits[0].original,
-                        })}
-                        placeholder={session.replacements.get(hits[0].id)}
-                        defaultValue={hits[0].replacement ?? ""}
-                        key={`${hits[0].id}:${hits[0].replacement ?? ""}`}
-                        disabled={session.busy}
-                        onBlur={(event) =>
-                          session.changeHits(
-                            hits.map((hit) => hit.id),
-                            {
-                              replacement:
-                                event.currentTarget.value || undefined,
-                            },
-                          )
-                        }
-                      />
-                    )}
-                  {hits.map((hit) => (
-                    <div className="file-redaction-occurrence" key={hit.id}>
-                      <Checkbox
-                        size="xs"
-                        disabled={session.busy}
-                        checked={hit.selected}
-                        aria-label={t("fileRedaction.toggleOccurrence", {
-                          index: hit.pageIndex + 1,
-                        })}
-                        onChange={(event) =>
-                          session.changeHits([hit.id], {
-                            selected: event.currentTarget.checked,
-                          })
-                        }
-                      />
+                    {hits.some((hit) => hit.review) && (
                       <button
                         type="button"
-                        onClick={() => session.focusHit(hit)}
+                        className="file-redaction-review"
+                        title={t("fileRedaction.needsReview")}
+                        aria-label={t("fileRedaction.needsReview")}
+                        disabled={session.busy}
+                        onClick={() =>
+                          session.changeHits(
+                            hits.map((hit) => hit.id),
+                            { review: false },
+                          )
+                        }
                       >
-                        {t(
-                          session.documents.find(
-                            (document) => document.id === hit.documentId,
-                          )?.kind === "docx"
-                            ? "fileRedaction.paragraph"
-                            : "fileRedaction.page",
-                          { index: hit.pageIndex + 1 },
-                        )}
+                        {t("fileRedaction.filters.review")}
                       </button>
-                    </div>
-                  ))}
-                  {hits[0].original && (
-                    <Button
-                      variant="tertiary"
-                      size="sm"
-                      disabled={session.busy}
-                      onClick={() =>
-                        session.updateSettings({
-                          preservedWords: [
-                            ...new Set([
-                              ...session.settings.preservedWords,
-                              hits[0].original,
-                            ]),
-                          ],
-                        })
-                      }
-                    >
-                      {t("fileRedaction.preserve")}
-                    </Button>
-                  )}
-                </details>
-              </div>
-            ))}
-          </>
-        )}
-        {tab === "search" && (
-          <>
-            <p className="file-redaction-note">
-              {t("fileRedaction.searchDescription")}
-            </p>
-            <Textarea
-              label={t("fileRedaction.searchText")}
-              value={search}
-              onChange={(event) => setSearch(event.currentTarget.value)}
-              minRows={3}
-              disabled={session.busy}
-            />
-            <Button
-              fullWidth
-              disabled={
-                session.busy || !search.trim() || !session.documents.length
-              }
-              onClick={() =>
-                setMessage(
-                  t("fileRedaction.searchAdded", {
-                    count: session.addSearch(search),
-                  }),
-                )
-              }
-            >
-              {t("fileRedaction.addMatches")}
-            </Button>
-            <Button
-              variant="tertiary"
-              size="sm"
-              disabled={!search.trim()}
-              onClick={() =>
-                session.updateSettings({
-                  requiredWords: [
-                    ...new Set([
-                      ...session.settings.requiredWords,
-                      search.trim(),
-                    ]),
-                  ],
-                })
-              }
-            >
-              {t("fileRedaction.saveToDictionary")}
-            </Button>
-          </>
+                    )}
+                  </div>
+                  <details>
+                    <summary>{t("fileRedaction.showOccurrences")}</summary>
+                    {hits[0].source && (
+                      <p className="file-redaction-result-source">
+                        {t(`fileRedaction.sources.${hits[0].source}`)}
+                        {hits[0].source === "model" &&
+                        hits.every((hit) => !hit.selected)
+                          ? ` · ${t("fileRedaction.uncertain")}`
+                          : ""}
+                      </p>
+                    )}
+                    {session.settings.method !== "blackout" &&
+                      session.settings.method !== "reversible" &&
+                      hits[0].category !== "region" && (
+                        <input
+                          className="file-redaction-replacement"
+                          aria-label={t("fileRedaction.replacement", {
+                            value: hits[0].original,
+                          })}
+                          placeholder={session.replacements.get(hits[0].id)}
+                          defaultValue={hits[0].replacement ?? ""}
+                          key={`${hits[0].id}:${hits[0].replacement ?? ""}`}
+                          disabled={session.busy}
+                          onBlur={(event) =>
+                            session.changeHits(
+                              hits.map((hit) => hit.id),
+                              {
+                                replacement:
+                                  event.currentTarget.value || undefined,
+                              },
+                            )
+                          }
+                        />
+                      )}
+                    {hits.map((hit) => (
+                      <div className="file-redaction-occurrence" key={hit.id}>
+                        <Checkbox
+                          size="xs"
+                          disabled={session.busy}
+                          checked={hit.selected}
+                          aria-label={t("fileRedaction.toggleOccurrence", {
+                            index: hit.pageIndex + 1,
+                          })}
+                          onChange={(event) =>
+                            session.changeHits([hit.id], {
+                              selected: event.currentTarget.checked,
+                            })
+                          }
+                        />
+                        <button
+                          type="button"
+                          onClick={() => session.focusHit(hit)}
+                        >
+                          {t(
+                            session.documents.find(
+                              (document) => document.id === hit.documentId,
+                            )?.kind === "docx"
+                              ? "fileRedaction.paragraph"
+                              : "fileRedaction.page",
+                            { index: hit.pageIndex + 1 },
+                          )}
+                        </button>
+                      </div>
+                    ))}
+                    {hits[0].original && (
+                      <Button
+                        variant="tertiary"
+                        size="sm"
+                        disabled={session.busy}
+                        onClick={() =>
+                          session.updateSettings({
+                            preservedWords: [
+                              ...new Set([
+                                ...session.settings.preservedWords,
+                                hits[0].original,
+                              ]),
+                            ],
+                          })
+                        }
+                      >
+                        {t("fileRedaction.preserve")}
+                      </Button>
+                    )}
+                  </details>
+                </div>
+              ))}
+            </FileRedactionActions>
+          </div>
         )}
       </div>
       {message && (
@@ -621,10 +696,6 @@ export default function FileRedactionPanel(_props: BaseToolProps) {
           {message}
         </p>
       )}
-      <div className="file-redaction-local">
-        <Icon name="shield-check" size={14} />
-        <span>{t("fileRedaction.local")}</span>
-      </div>
     </div>
   );
 }

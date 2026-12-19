@@ -11,6 +11,7 @@ export const useFileHandler = () => {
       options: {
         insertAfterPageId?: string;
         selectFiles?: boolean;
+        allowDuplicates?: boolean;
         /** Persist to IDB without dispatching to workspace state. */
         skipWorkspaceDispatch?: boolean;
         /** Defaults to true; false keeps an archive intact (e.g. duplicating one). */

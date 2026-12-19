@@ -12,7 +12,7 @@
 }
 
 .app-frame[data-navigation="true"] {
-  --app-nav-h: 3.5rem;
+  --app-nav-h: 2.875rem;
 }
 
 .app-frame__content {
