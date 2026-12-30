@@ -87,7 +87,7 @@ describe("guest signup prompt", () => {
   it("opens signup instead of the assistant for guests without navigating", async () => {
     renderPrompt(true);
     const assistant = screen.getByRole("button", {
-      name: "Open LightPage AI assistant",
+      name: "Open PageWing AI assistant",
     });
     fireEvent.click(assistant);
     expect(await screen.findByRole("dialog")).toBeInTheDocument();
@@ -101,7 +101,7 @@ describe("guest signup prompt", () => {
     auth.isAnonymous = false;
     renderPrompt(true);
     const assistant = screen.getByRole("button", {
-      name: "Open LightPage AI assistant",
+      name: "Open PageWing AI assistant",
     });
     fireEvent.click(assistant);
     expect(assistant).toHaveAttribute("aria-expanded", "true");

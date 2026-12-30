@@ -20,7 +20,7 @@ export const DefaultAppSettings: React.FC = () => {
               {isDefault === true
                 ? t(
                     "settings.general.defaultPdfEditorActive",
-                    "LightPage PDF is your default PDF editor",
+                    "PageWing PDF is your default PDF editor",
                   )
                 : isDefault === false
                   ? t(

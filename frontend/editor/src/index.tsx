@@ -23,7 +23,7 @@ import { startEagerWasmCompilation } from "@app/services/wasmPrecompiler";
 
 applyDevWorktreeLabel();
 
-if (typeof window !== "undefined") {
+if (typeof window !== "undefined" && import.meta.env.MODE !== "desktop") {
   const scheduleCompilation = () =>
     requestIdleCallback(() => startEagerWasmCompilation(), { timeout: 2000 });
 

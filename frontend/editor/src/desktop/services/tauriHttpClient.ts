@@ -31,8 +31,6 @@ export interface TauriHttpRequestConfig {
   withCredentials?: boolean;
   // Custom properties for desktop
   operationName?: string;
-  /** Pins background automation requests to the account and server that started them. */
-  automationSession?: string;
   skipBackendReadyCheck?: boolean;
   skipAuthRedirect?: boolean;
   // Axios compatibility properties (ignored by Tauri HTTP)
@@ -76,6 +74,10 @@ interface Interceptors {
   };
 }
 
+type LocalHandler = (
+  config: TauriHttpRequestConfig,
+) => Promise<TauriHttpResponse<unknown> | null>;
+
 class TauriHttpClient {
   public defaults: TauriHttpRequestConfig = {
     baseURL: "",
@@ -113,7 +115,10 @@ class TauriHttpClient {
     },
   };
 
-  constructor(config?: TauriHttpRequestConfig) {
+  constructor(
+    config?: TauriHttpRequestConfig,
+    private readonly localHandler?: LocalHandler,
+  ) {
     if (config) {
       this.defaults = { ...this.defaults, ...config };
     }
@@ -204,6 +209,9 @@ class TauriHttpClient {
       },
     };
 
+    const local = await this.localHandler?.(mergedConfig);
+    if (local) return local as TauriHttpResponse<T>;
+
     // Run request interceptors
     let finalConfig = mergedConfig;
     for (const interceptor of this.interceptors.request.handlers) {
@@ -258,34 +266,13 @@ class TauriHttpClient {
         : "omit";
 
       // Make the request using Tauri's native HTTP client (standard Fetch API)
-      // Enable certificate bypass for HTTPS to handle missing intermediate certs and self-signed certs
-      const fetchOptions: RequestInit & {
-        danger?: {
-          acceptInvalidCerts: boolean;
-          acceptInvalidHostnames: boolean;
-        };
-      } = {
+      const fetchOptions: RequestInit = {
         method,
-        // The dev webview has a Vite origin; cloud CORS accepts the packaged app origin.
-        // task desktop:dev alone enables the plugin feature needed to override Origin.
-        headers: import.meta.env.DEV
-          ? { Origin: "tauri://localhost", ...headers }
-          : headers,
+        headers,
         body,
         credentials,
         ...(finalConfig.signal ? { signal: finalConfig.signal } : {}),
       };
-
-      // Always enable dangerous settings for HTTPS to allow connections to servers with:
-      // - Missing intermediate certificates
-      // - Self-signed certificates
-      // - Certificate hostname mismatches
-      if (url.startsWith("https://")) {
-        fetchOptions.danger = {
-          acceptInvalidCerts: true,
-          acceptInvalidHostnames: true,
-        };
-      }
 
       // Fast path: for localhost PDF uploads/downloads, move the body as raw
       // bytes via the Rust proxy instead of plugin-http's number-array IPC.
@@ -614,7 +601,10 @@ class TauriHttpClient {
 
   // Axios compatibility methods
   create(config?: TauriHttpRequestConfig): TauriHttpClient {
-    return new TauriHttpClient({ ...this.defaults, ...config });
+    return new TauriHttpClient(
+      { ...this.defaults, ...config },
+      this.localHandler,
+    );
   }
 
   getUri(config?: TauriHttpRequestConfig): string {
@@ -665,8 +655,11 @@ class TauriHttpClient {
 }
 
 // Factory function matching axios.create()
-export function create(config?: TauriHttpRequestConfig): TauriHttpClient {
-  return new TauriHttpClient(config);
+export function create(
+  config?: TauriHttpRequestConfig,
+  localHandler?: LocalHandler,
+): TauriHttpClient {
+  return new TauriHttpClient(config, localHandler);
 }
 
 // Default instance

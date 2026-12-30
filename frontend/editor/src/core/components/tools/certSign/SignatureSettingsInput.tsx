@@ -115,7 +115,7 @@ const SignatureSettingsInput = ({
             size="xs"
           />
           <Switch
-            label={t("certSign.showLogo", "Show LightPage PDF Logo")}
+            label={t("certSign.showLogo", "Show PageWing PDF Logo")}
             checked={value.showLogo || false}
             onChange={(event) =>
               handleChange("showLogo", event.currentTarget.checked)

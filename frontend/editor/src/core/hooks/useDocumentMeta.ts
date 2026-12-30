@@ -76,7 +76,7 @@ export const useDocumentMeta = (meta: MetaOptions, enabled = true) => {
     }
 
     // Update OpenGraph tags
-    updateOrCreateProperty("og:site_name", "LightPage PDF");
+    updateOrCreateProperty("og:site_name", "PageWing PDF");
     updateOrCreateProperty("og:locale", i18n.language.replace("-", "_"));
 
     if (meta.ogTitle) {

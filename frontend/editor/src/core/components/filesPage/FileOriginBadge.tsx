@@ -57,7 +57,7 @@ export function FileOriginBadge({
           style: styles.cloud,
           tooltip: t(
             "filesPage.origin.cloudHint",
-            "Stored on the LightPage server",
+            "Stored on the PageWing server",
           ),
         };
       case "shared-with-me":
@@ -75,7 +75,10 @@ export function FileOriginBadge({
           style: styles.local,
           tooltip: onDisk
             ? t("filesPage.origin.diskFileHint", "Stored on your computer")
-            : t("filesPage.origin.localHint", "Stored in this browser"),
+            : t(
+                "filesPage.origin.localHint",
+                "Stored in PageWing on this device",
+              ),
         };
     }
   })();

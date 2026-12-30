@@ -472,13 +472,13 @@ export function ChatPanel({ onBack, backLabel }: ChatPanelProps) {
           <Logo
             variant="textOnly"
             textHeight="17px"
-            alt={t("agents.stirling_name", "LightPage")}
+            alt={t("agents.stirling_name", "PageWing")}
           />
         }
         loading={isLoading}
         className="chat-panel__header"
         barClassName="chat-panel__agent-pill-vt"
-        menuLabel={t("chat.header.agentMenu", "LightPage agent options")}
+        menuLabel={t("chat.header.agentMenu", "PageWing agent options")}
         menuItems={[
           {
             key: "clear-chat",

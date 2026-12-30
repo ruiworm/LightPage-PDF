@@ -155,7 +155,7 @@ export function FolderMenu({
                 title={editsDisabled ? editsDisabledHint : undefined}
               >
                 {isMount
-                  ? t("filesPage.removeLocalFolder", "Unmount from LightPage")
+                  ? t("filesPage.removeLocalFolder", "Unmount from PageWing")
                   : t("filesPage.deleteFolder", "Delete folder")}
               </Menu.Item>
             </>

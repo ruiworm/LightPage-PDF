@@ -43,7 +43,7 @@ export function OwnershipTransferAccounts({
                 className="ownership-flow__account-label"
                 htmlFor="ownership-cloud-email"
               >
-                {t("ownership.cloudAccount", "LightPage account")}
+                {t("ownership.cloudAccount", "PageWing account")}
               </label>
               {canSelectCloud && !partial ? (
                 <Combobox

@@ -1,4 +1,11 @@
-import { useEffect, useState } from "react";
+import { archiveNames } from "@app/services/fileRedaction/archiveNames";
+import {
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type ReactNode,
+} from "react";
 import { Select, Switch } from "@mantine/core";
 import { useTranslation } from "react-i18next";
 import { useFileRedaction } from "@app/contexts/FileRedactionContext";
@@ -7,16 +14,20 @@ import { ActionIcon } from "@app/ui/ActionIcon";
 import { Icon } from "@app/ui/Icon";
 import type { AliasRecoveryInput } from "@app/services/fileRedaction/recovery";
 
-export default function FileRedactionActions() {
+export default function FileRedactionActions({
+  children,
+}: {
+  children?: ReactNode;
+}) {
   const { t } = useTranslation();
   const session = useFileRedaction();
   const active = session.documents.find(
     (doc) => doc.id === session.activeDocumentId,
   );
   const [message, setMessage] = useState("");
-  const [recovery, setRecovery] = useState<AliasRecoveryInput[]>([]);
+
   const [exporting, setExporting] = useState(false);
-  const [savingRecovery, setSavingRecovery] = useState(false);
+
   const [lastExport, setLastExport] = useState<{
     url: string;
     name: string;
@@ -28,20 +39,68 @@ export default function FileRedactionActions() {
     [lastExport],
   );
 
+  // Finishing a backup or ZIP can outlive the selection that produced it.
+  const revision = useRef(0);
+  useLayoutEffect(() => {
+    setLastExport(null);
+    setMessage("");
+    return () => {
+      revision.current++;
+    };
+  }, [
+    session.activeDocumentId,
+    session.documents,
+    session.hits,
+    session.settings,
+    session.replacements,
+  ]);
+
   const exportSelected = async (all: boolean) => {
-    if (exporting || savingRecovery || session.busy) return;
+    if (exporting || session.busy) return;
+    const ids = all
+      ? session.documents.map((doc) => doc.id)
+      : active
+        ? [active.id]
+        : [];
+    const relevant = session.hits.filter((hit) => ids.includes(hit.documentId));
+    const pending = relevant.filter((hit) => hit.review).length;
+    const selected = relevant.filter((hit) => hit.selected).length;
+    if (
+      (pending > 0 || selected === 0) &&
+      !window.confirm(
+        t("fileRedaction.exportConfirm", {
+          selected,
+          pending,
+          count: ids.length,
+        }),
+      )
+    )
+      return;
+    const version = revision.current;
     setExporting(true);
     setMessage("");
-    setRecovery([]);
+
+    setLastExport(null);
     const recoverable = session.settings.method === "alias";
     const recoveryInputs: AliasRecoveryInput[] = [];
     try {
+      const reversible = session.settings.method === "reversible";
+      let destination;
+      if (reversible) {
+        try {
+          destination = (
+            await import("@app/services/fileRedaction/recoveryVault")
+          ).localFolder();
+          await destination.authorize();
+          if (revision.current !== version) return;
+        } catch {
+          if (revision.current === version)
+            setMessage(t("fileRedaction.vault.write"));
+          return;
+        }
+      }
       const files = await session.exportFiles(
-        all
-          ? session.documents.map((doc) => doc.id)
-          : active
-            ? [active.id]
-            : [],
+        ids,
         recoverable
           ? (source, redacted) =>
               recoveryInputs.push({
@@ -60,58 +119,51 @@ export default function FileRedactionActions() {
                   })),
               })
           : undefined,
+        destination,
       );
-      if (!files.length) return;
+      if (!files.length || revision.current !== version) return;
+      if (recoverable) {
+        try {
+          if (recoveryInputs.length !== files.length) throw Error();
+          const { saveAliases } =
+            await import("@app/services/fileRedaction/recoveryVault");
+          await saveAliases(recoveryInputs);
+        } catch {
+          if (revision.current === version)
+            setMessage(t("fileRedaction.vault.write"));
+          return;
+        }
+      }
       let blob: Blob = files[0];
       let name = files[0].name;
       if (files.length > 1) {
         const { default: JSZip } = await import("jszip");
         const archive = new JSZip();
-        files.forEach((file, index) => {
-          const entry = archive.file(file.name)
-            ? file.name.replace(/(\.[^.]+)$/, `_${index + 1}$1`)
-            : file.name;
-          archive.file(entry, file);
-        });
+        const entries = archiveNames(files.map((file) => file.name));
+        files.forEach((file, index) => archive.file(entries[index], file));
         blob = await archive.generateAsync({
           type: "blob",
           compression: "DEFLATE",
         });
         name = `${t("fileRedaction.exportArchive")}.zip`;
       }
+      if (revision.current !== version) return;
       const url = URL.createObjectURL(blob);
       setLastExport({ url, name });
       const anchor = document.createElement("a");
       anchor.href = url;
       anchor.download = name;
       anchor.click();
-      setRecovery(recoveryInputs);
-      setMessage(t("fileRedaction.exported", { count: files.length }));
+
+      setMessage(
+        t("fileRedaction.exported", { count: files.length }) +
+          (reversible || recoverable ? t("fileRedaction.blackout.saved") : ""),
+      );
     } catch {
-      setMessage(t("fileRedaction.errors.EXPORT_FAILED"));
+      if (revision.current === version)
+        setMessage(t("fileRedaction.errors.EXPORT_FAILED"));
     } finally {
       setExporting(false);
-    }
-  };
-
-  const saveRecovery = async () => {
-    if (!recovery.length || exporting || savingRecovery || session.busy) return;
-    setSavingRecovery(true);
-    try {
-      const { createAliasRecovery } =
-        await import("@app/services/fileRedaction/recovery");
-      const file = await createAliasRecovery(recovery);
-      const url = URL.createObjectURL(file);
-      setLastExport({ url, name: file.name });
-      const anchor = document.createElement("a");
-      anchor.href = url;
-      anchor.download = file.name;
-      anchor.click();
-      setMessage(t("fileRedaction.restore.saved"));
-    } catch {
-      setMessage(t("fileRedaction.errors.EXPORT_FAILED"));
-    } finally {
-      setSavingRecovery(false);
     }
   };
 
@@ -169,7 +221,7 @@ export default function FileRedactionActions() {
           label={t("fileRedaction.preview")}
           checked={session.preview && !!active}
           onChange={(event) => session.setPreview(event.currentTarget.checked)}
-          disabled={!active || session.busy || exporting || savingRecovery}
+          disabled={!active || session.busy || exporting}
         />
         <div className="file-redaction-history-actions">
           <ActionIcon
@@ -227,44 +279,39 @@ export default function FileRedactionActions() {
           ))}
         </div>
       )}
+      {children}
+      {active && (
+        <p className="file-redaction-note" role="status">
+          {t("fileRedaction.exportSummary", {
+            selected: session.hits.filter(
+              (hit) => hit.documentId === active.id && hit.selected,
+            ).length,
+            pending: session.hits.filter(
+              (hit) => hit.documentId === active.id && hit.review,
+            ).length,
+          })}
+        </p>
+      )}
       <div className="file-redaction-export-actions">
         <Button
           size="sm"
-          disabled={!active || session.busy || exporting || savingRecovery}
+          disabled={!active || session.busy || exporting}
           onClick={() => void exportSelected(false)}
           leftSection={<Icon name="download" size={15} />}
         >
           {t("fileRedaction.export")}
         </Button>
-        <Button
-          size="sm"
-          variant="secondary"
-          disabled={
-            !session.documents.length ||
-            session.busy ||
-            exporting ||
-            savingRecovery
-          }
-          onClick={() => void exportSelected(true)}
-        >
-          {t("fileRedaction.exportAll")}
-        </Button>
-      </div>
-      {recovery.length > 0 && (
-        <>
+        {session.documents.length > 1 && (
           <Button
+            size="sm"
             variant="secondary"
-            onClick={() => void saveRecovery()}
-            loading={savingRecovery}
-            disabled={session.busy || exporting}
+            disabled={!session.documents.length || session.busy || exporting}
+            onClick={() => void exportSelected(true)}
           >
-            {t("fileRedaction.restore.save")}
+            {t("fileRedaction.exportAll")}
           </Button>
-          <p className="file-redaction-note">
-            {t("fileRedaction.restore.note")}
-          </p>
-        </>
-      )}
+        )}
+      </div>
       {!active && session.documents.length > 0 && (
         <p className="file-redaction-note">
           {t("fileRedaction.currentFileUnscanned")}
@@ -280,9 +327,7 @@ export default function FileRedactionActions() {
           {message}
           {lastExport && (
             <a href={lastExport.url} download={lastExport.name}>
-              {lastExport.name.endsWith(".lp-restore")
-                ? t("fileRedaction.restore.save")
-                : t("fileRedaction.downloadResult")}
+              {t("fileRedaction.downloadResult")}
             </a>
           )}
         </div>

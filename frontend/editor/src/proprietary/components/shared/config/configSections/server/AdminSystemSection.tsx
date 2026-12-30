@@ -547,7 +547,7 @@ export default function AdminSystemSection() {
           )}
           description={t(
             "admin.settings.features.serverCertificate.description",
-            'Generate the certificate that backs the "Sign with LightPage PDF" signing feature.',
+            'Generate the certificate that backs the "Sign with PageWing PDF" signing feature.',
           )}
           badge={
             <Badge

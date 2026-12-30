@@ -167,7 +167,7 @@ pub(super) fn saved_state(directory: &Path) -> Result<LicenseStatus, String> {
         Err(error) if error.kind() == std::io::ErrorKind::NotFound => {
             return Ok(LicenseStatus::inactive(
                 machine,
-                "请输入轻页 PDF 卡密激活此设备",
+                "请输入 PageWing PDF 卡密激活此设备",
             ))
         }
         Err(_) => return Err("无法读取授权缓存，请检查数据目录权限".into()),
@@ -328,11 +328,11 @@ pub(super) async fn verify_in(
     let mut status =
         LicenseStatus::from_payload(payload, authorization.last_verified_at, now_secs());
     status.source = "server";
-    status.message = "轻页 PDF 激活成功，断网时也可在有效期内使用".into();
+    status.message = "PageWing PDF 激活成功，断网时也可在有效期内使用".into();
     Ok(status)
 }
 
-/// Removes only LightPage's authorization, retaining the stable installation identity.
+/// Removes only PageWing's authorization, retaining the stable installation identity.
 #[tauri::command]
 pub async fn card_license_clear(app: AppHandle) -> Result<(), String> {
     let _guard = LICENSE_LOCK.lock().await;

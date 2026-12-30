@@ -35,7 +35,7 @@ export function useNewFolderFlow() {
     currentTab !== "all" && currentTab !== "cloud"
       ? t(
           "filesPage.newFolderTabUnavailable",
-          "Switch to LightPage library to create folders.",
+          "Switch to PageWing library to create folders.",
         )
       : needsServer
         ? serverFolderBlock

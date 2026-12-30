@@ -124,7 +124,7 @@ export function AppNavigationBar({
         <Tooltip content={settingsLabel} position="bottom" arrow>
           <button
             type="button"
-            className="app-navigation-bar__settings"
+            className="app-navigation-bar__settings app-navigation-bar__preferences"
             aria-label={settingsLabel}
             aria-current={settingsActive ? "page" : undefined}
             onClick={onOpenSettings}

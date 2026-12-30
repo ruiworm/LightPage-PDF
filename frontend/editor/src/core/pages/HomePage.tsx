@@ -202,6 +202,11 @@ export default function HomePage() {
   ]);
 
   // View moved, so the path follows. Pushed, not replaced, so Back leaves the library.
+  const lastLibraryPath = useRef("/files");
+  useEffect(() => {
+    if (viewActive && /^\/files(?:\/|$)/.test(location.pathname))
+      lastLibraryPath.current = location.pathname + location.search;
+  }, [viewActive, location.pathname, location.search]);
   const wasInLibraryRef = useRef(navigationState.workbench === "myFiles");
   useEffect(() => {
     if (!viewActive) return;
@@ -210,7 +215,7 @@ export default function HomePage() {
     wasInLibraryRef.current = inLibrary;
     const onFilesPath = location.pathname.startsWith("/files");
     if (inLibrary && !onFilesPath) {
-      navigate("/files");
+      navigate(lastLibraryPath.current);
     } else if (!inLibrary && onFilesPath && !readerMode) {
       // Reading also leaves the library, and its own effect names the path it
       // leaves for. Both navigating puts the editor between the two in history,
@@ -346,7 +351,7 @@ export default function HomePage() {
   // all share the one `convert` tool, so prefer a per-URL SEO override when the
   // path has one - this keeps the hydrated title/description matching the
   // keyword-targeted copy that crawlers see in the prerendered HTML.
-  const appName = config?.appNameNavbar || "LightPage PDF";
+  const appName = config?.appNameNavbar || "PageWing PDF";
   // The override copy is English-only (it mirrors the prerendered HTML), so
   // every other locale keeps its translated tool name and description.
   const isEnglish = (i18n.resolvedLanguage || i18n.language || "").startsWith(
@@ -420,7 +425,10 @@ export default function HomePage() {
           activeFileId={activeFileId ?? null}
           toolKey={selectedToolKey ?? null}
           toolHasSettings={!hideToolPanel && Boolean(selectedTool?.component)}
-          filesVisible={wingsMounted && navigationState.workbench !== "myFiles"}
+          filesVisible={
+            wingsMounted &&
+            (!isMobile || navigationState.workbench !== "myFiles")
+          }
           toolsVisible={wingsMounted && !hideToolPanel}
           wingsPhase={wingsPhase}
           files={

@@ -1,25 +1,20 @@
-use tauri::{AppHandle, Emitter, Manager, RunEvent, WindowEvent};
+use tauri::{Manager, RunEvent, WindowEvent};
 use tauri_plugin_window_state::StateFlags;
 
 mod utils;
 mod card_license;
 pub mod commands;
-mod state;
 mod directory_drop;
+mod recovery;
 
 use commands::{
     add_opened_file,
     cleanup_backend,
-    clear_auth_token,
     clear_opened_files,
-    clear_refresh_token,
-    clear_user_info,
     file_disk_state,
     forward_files_to_window,
     is_default_pdf_handler,
-    get_auth_token,
     get_backend_port,
-    get_connection_config,
     get_opened_files,
     open_files_in_new_window,
     open_in_new_window,
@@ -28,23 +23,13 @@ use commands::{
     release_window_watches,
     unwatch_disk_paths,
     watch_disk_paths,
-    get_refresh_token,
-    get_user_info,
-    is_first_launch,
-    login,
     proxy_local_pdf_request,
-    reset_setup_completion,
-    save_auth_token,
-    save_refresh_token,
-    save_user_info,
-    set_connection_mode,
     set_as_default_pdf_handler,
     get_desktop_os,
     get_update_mode,
     print_pdf_file_native,
     set_update_mode,
     start_backend,
-    start_oauth_login,
     can_install_updates,
     check_for_update,
     download_and_install_update,
@@ -54,21 +39,7 @@ use commands::{
     build_main_window,
     MAIN_WINDOW_LABEL,
 };
-use commands::connection::apply_provisioning_if_present;
-use state::connection_state::AppConnectionState;
 use utils::{add_log, get_tauri_logs};
-use tauri_plugin_deep_link::DeepLinkExt;
-
-fn dispatch_deep_link(app: &AppHandle, url: &str) {
-  add_log(format!("🔗 Dispatching deep link: {}", url));
-  let _ = app.emit("deep-link", url.to_string());
-
-  if let Some(window) = app.get_webview_window("main") {
-    let _ = window.set_focus();
-    let _ = window.unminimize();
-  }
-}
-
 // Extract existing file paths from CLI args (skips the executable name).
 fn parse_launch_files(args: &[String]) -> Vec<String> {
   args
@@ -128,7 +99,6 @@ pub fn run() {
     .plugin(tauri_plugin_dialog::init())
     .plugin(tauri_plugin_http::init())
     .plugin(tauri_plugin_store::Builder::new().build())
-    .plugin(tauri_plugin_deep_link::init())
     .plugin(tauri_plugin_notification::init())
     .plugin(tauri_plugin_updater::Builder::new().build())
     .plugin(
@@ -136,7 +106,6 @@ pub fn run() {
         .with_state_flags(StateFlags::all() & !StateFlags::DECORATIONS)
         .build()
     )
-    .manage(AppConnectionState::default())
     .plugin(tauri_plugin_single_instance::init(|app, args, _cwd| {
       // Runs in the existing instance when a second launch is attempted
       // (e.g. "open with" / double-click while the app is running).
@@ -158,11 +127,14 @@ pub fn run() {
     }))
     .setup(|app| {
       add_log("🚀 Tauri app setup started".to_string());
+      if std::env::var_os("LIGHTPAGE_MEASURE_STARTUP").is_some() {
+        use tauri::Listener;
+        app.once_any("lite-first-frame", |_| eprintln!("LIGHTPAGE_FIRST_FRAME"));
+      }
 
       // The main window is built here, not in tauri.conf.json, so its chrome
       // (decorations, macOS overlay title bar, traffic-light inset) lives with
-      // the spawned-window chrome in window.rs. Created first so the deep-link
-      // and file-open handling below can target it.
+      // the spawned-window chrome in window.rs.
       if let Err(err) = build_main_window(app.handle()) {
         add_log(format!("❌ Failed to build main window: {}", err));
         // No fallback window exists, so abort startup rather than run headless
@@ -178,48 +150,11 @@ pub fn run() {
         add_opened_file(path);
       }
 
-      {
-        let app_handle = app.handle();
-        // On macOS the plugin registers schemes via bundle metadata, so runtime registration is required only on Windows/Linux
-        #[cfg(any(target_os = "linux", target_os = "windows"))]
-        if let Err(err) = app_handle.deep_link().register_all() {
-          add_log(format!("⚠️ Failed to register deep link handler: {}", err));
-        }
-
-        if let Ok(Some(urls)) = app_handle.deep_link().get_current() {
-          let initial_handle = app_handle.clone();
-          for url in urls {
-            dispatch_deep_link(&initial_handle, url.as_str());
-          }
-        }
-
-        let event_app_handle = app_handle.clone();
-        app_handle.deep_link().on_open_url(move |event| {
-          for url in event.urls() {
-            dispatch_deep_link(&event_app_handle, url.as_str());
-          }
-        });
-      }
-
-      if let Err(err) = apply_provisioning_if_present(&app.handle()) {
-        add_log(format!("⚠️ Failed to apply provisioning file: {}", err));
-      }
-
-      // Start backend immediately, non-blocking
-      let app_handle = app.handle().clone();
-
-      tauri::async_runtime::spawn(async move {
-        add_log("🚀 Starting bundled backend in background".to_string());
-        let connection_state = app_handle.state::<AppConnectionState>();
-        if let Err(e) = commands::backend::start_backend(app_handle.clone(), connection_state).await {
-          add_log(format!("⚠️ Backend start failed: {}", e));
-        }
-      });
-
       add_log("🔍 DEBUG: Setup completed".to_string());
       Ok(())
     })
     .invoke_handler(tauri::generate_handler![
+      recovery::recovery_key,
       commands::card_license::card_license_state,
       commands::card_license::card_license_verify,
       commands::card_license::card_license_clear,
@@ -238,24 +173,9 @@ pub fn run() {
       open_files_in_new_window,
       pop_window_file_ids,
       get_tauri_logs,
-      get_connection_config,
-      set_connection_mode,
       is_default_pdf_handler,
       set_as_default_pdf_handler,
-      is_first_launch,
-      reset_setup_completion,
-      login,
       proxy_local_pdf_request,
-      save_auth_token,
-      get_auth_token,
-      clear_auth_token,
-      save_refresh_token,
-      get_refresh_token,
-      clear_refresh_token,
-      save_user_info,
-      get_user_info,
-      clear_user_info,
-      start_oauth_login,
       get_desktop_os,
       print_pdf_file_native,
       can_install_updates,

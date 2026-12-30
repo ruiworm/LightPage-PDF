@@ -128,7 +128,7 @@ export function buildPortalSettingsSections(
           label: t("settings.developer.apiKeys", "API Keys"),
           description: t(
             "settings.developer.apiKeysDescription",
-            "Personal keys for calling the LightPage API from scripts and integrations.",
+            "Personal keys for calling the PageWing API from scripts and integrations.",
           ),
           icon: "key",
           component: <ApiKeysSection />,

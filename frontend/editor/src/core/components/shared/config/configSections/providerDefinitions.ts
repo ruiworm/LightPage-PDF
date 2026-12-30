@@ -434,7 +434,7 @@ const useTelegramProvider = (): Provider => {
         ),
         description: t(
           "admin.settings.telegram.enabled.description",
-          "Allow users to interact with LightPage PDF through your configured Telegram bot.",
+          "Allow users to interact with PageWing PDF through your configured Telegram bot.",
         ),
         defaultValue: false,
       },

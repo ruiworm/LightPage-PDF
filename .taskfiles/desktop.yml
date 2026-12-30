@@ -34,7 +34,7 @@ tasks:
       - jlink
       - task: ":frontend:prepare"
         vars: { MODE: desktop }
-      - provisioner
+      - thumbnail-handler
     cmds:
       - task: components:windows
       - task: components:macos
@@ -53,12 +53,12 @@ tasks:
     cmds:
       - pwsh -NoProfile -ExecutionPolicy Bypass -File scripts/prepare-windows-components.ps1
 
-  provisioner:
-    desc: "Build installer provisioner"
+  thumbnail-handler:
+    desc: "Build installer thumbnail-handler"
     platforms: [windows]
     dir: editor
     cmds:
-      - node scripts/build-provisioner.mjs
+      - node scripts/build-thumbnail-handler.mjs
 
   dev:
     desc: "Start Tauri desktop dev mode"

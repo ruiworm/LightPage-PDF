@@ -14,7 +14,7 @@ const status: CardLicenseStatus = {
   expiresAt: null,
   permanent: false,
   lastVerifiedAt: null,
-  message: "请输入轻页 PDF 卡密",
+  message: "请输入 PageWing PDF 卡密",
   source: "none",
 };
 
@@ -58,14 +58,16 @@ describe("card activation controls", () => {
 
   it("keeps a failed card visible for correction and displays a useful error", async () => {
     activate.mockResolvedValue(false);
-    panel({ error: "该卡密不属于轻页 PDF" });
+    panel({ error: "该卡密不属于 PageWing PDF" });
     fireEvent.change(screen.getByLabelText("卡密"), {
       target: { value: "WRONG-CARD" },
     });
     fireEvent.click(screen.getByRole("button", { name: "联网激活" }));
     await waitFor(() => expect(activate).toHaveBeenCalled());
     expect(screen.getByLabelText("卡密")).toHaveValue("WRONG-CARD");
-    expect(screen.getByRole("alert")).toHaveTextContent("该卡密不属于轻页 PDF");
+    expect(screen.getByRole("alert")).toHaveTextContent(
+      "该卡密不属于 PageWing PDF",
+    );
   });
 
   it("requires explicit clearing confirmation and masks the saved card", () => {

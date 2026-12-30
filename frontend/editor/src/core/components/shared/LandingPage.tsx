@@ -15,6 +15,7 @@ const LandingPage = () => {
   const { addFiles } = useFileHandler();
   const { setActiveFileId } = useViewer();
   const openAddedFiles = async (files: File[]) => {
+    if (!files.length) return;
     const added = await addFiles(files);
     if (added[0]) setActiveFileId(added[0].fileId);
   };
@@ -23,34 +24,20 @@ const LandingPage = () => {
   const terminology = useFileActionTerminology();
   const [mobileUploadModalOpen, setMobileUploadModalOpen] = useState(false);
 
-  const handleFileDrop = async (files: File[]) => {
-    await openAddedFiles(files);
-  };
-
   const handleNativeUploadClick = async () => {
     const files = await openFilesFromDisk({
       multiple: true,
       onFallbackOpen: () => fileInputRef.current?.click(),
     });
-    if (files.length > 0) {
-      await openAddedFiles(files);
-    }
+    await openAddedFiles(files);
   };
 
   const handleFileSelect = async (
     event: React.ChangeEvent<HTMLInputElement>,
   ) => {
     const files = Array.from(event.target.files || []);
-    if (files.length > 0) {
-      await openAddedFiles(files);
-    }
     event.target.value = "";
-  };
-
-  const handleFilesReceivedFromMobile = async (files: File[]) => {
-    if (files.length > 0) {
-      await openAddedFiles(files);
-    }
+    await openAddedFiles(files);
   };
 
   return (
@@ -62,7 +49,7 @@ const LandingPage = () => {
       style={{ position: "relative" }}
     >
       <Dropzone
-        onDrop={handleFileDrop}
+        onDrop={openAddedFiles}
         multiple
         activateOnClick={false}
         useFsAccessApi={false}
@@ -86,13 +73,11 @@ const LandingPage = () => {
         }}
       >
         <Logo
-          variant="iconAndText"
           orientation="vertical"
           iconHeight="5rem"
           textHeight="2.5rem"
           gap="1rem"
           className="landing-logo-enter"
-          style={{ marginBottom: "2.5rem" }}
         />
 
         <div className="landing-actions-enter">
@@ -108,7 +93,7 @@ const LandingPage = () => {
       <MobileUploadModal
         opened={mobileUploadModalOpen}
         onClose={() => setMobileUploadModalOpen(false)}
-        onFilesReceived={handleFilesReceivedFromMobile}
+        onFilesReceived={openAddedFiles}
       />
     </Container>
   );

@@ -45,11 +45,9 @@ class TomlBackend implements BackendModule<TomlBackendOptions> {
         return response.text();
       })
       .then((tomlContent) => {
-        // Localize product identity while keeping Crowdin files, vendor names,
-        // translation keys, and upstream URLs intact.
-        const brandName = language.startsWith("zh")
-          ? "轻页 PDF"
-          : "LightPage PDF";
+        // Keep the same product name across locales, preserving upstream URLs,
+        // vendor names and translation keys.
+        const brandName = "PageWing PDF";
         const brandedContent = tomlContent
           .replace(/(?<![\w/.-])Stirling[- ]PDF\b(?![-\w/]|\s+Inc)/g, brandName)
           .replace(

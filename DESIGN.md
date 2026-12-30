@@ -1,5 +1,5 @@
 ---
-name: "轻页 PDF"
+name: "PageWing PDF"
 description: "以现有编辑器为基础的简洁设置面板视觉系统"
 colors:
   primary: "#3b82f6"
@@ -124,13 +124,13 @@ components:
     padding: "{spacing.space-4}"
 ---
 
-# Design System: 轻页 PDF
+# Design System: PageWing PDF
 
 ## Overview
 
 **Creative North Star: "简洁的设置面板"**
 
-这是已有编辑器视觉系统的延伸。界面以安静的中性色面、清楚的文字层级和克制的状态提示承载文件操作。保留轻页 PDF 名称、标志、顶部导航、文件栏及文档预览所形成的既有视觉关系。
+这是已有编辑器视觉系统的延伸。界面以安静的中性色面、清楚的文字层级和克制的状态提示承载文件操作。保留 PageWing PDF 名称、标志、顶部导航、文件栏及文档预览所形成的既有视觉关系。
 
 本次系统记录覆盖编辑器的共享视觉基础与已完成的工具检查面板。功能分组、文件上下文和操作区的具体组合见 [.impeccable/surfaces/tool-inspector.md](.impeccable/surfaces/tool-inspector.md)；它们不要求其他产品区域使用同一页面构图。
 
@@ -244,7 +244,7 @@ Palette authority is `frontend/editor/src/core/theme/primitives.css`; semantic r
 ### Do:
 
 - **Do** 使用现有语义颜色变量，并把新 palette literal 留在 primitives.css。
-- **Do** 保留轻页 PDF 名称、标志及编辑器既有导航与预览关系。
+- **Do** 保留 PageWing PDF 名称、标志及编辑器既有导航与预览关系。
 - **Do** 在工具检查面板复用本记录的文字层级、控件形状与分组内边距。
 - **Do** 保留长文字换行、可见焦点、工具校验与结果操作状态。
 

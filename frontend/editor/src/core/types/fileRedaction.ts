@@ -22,7 +22,12 @@ export type RedactionCategory =
   | "custom"
   | "region";
 
-export type RedactionMethod = "alias" | "partial" | "full" | "blackout";
+export type RedactionMethod =
+  | "alias"
+  | "partial"
+  | "full"
+  | "blackout"
+  | "reversible";
 export type RedactionKind = "pdf" | "docx" | "image" | "xlsx" | "csv";
 export interface RedactionRect {
   x: number;

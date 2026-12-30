@@ -108,7 +108,7 @@ export function FolderAccessCard({
         <Text size="xs" c="dimmed">
           {t(
             "admin.settings.folderAccess.securityNote",
-            "Leave this empty to disable folder sources and outputs entirely. LightPage's own configuration directory is always off-limits, and folder access is always disabled in hosted (SaaS) mode.",
+            "Leave this empty to disable folder sources and outputs entirely. PageWing's own configuration directory is always off-limits, and folder access is always disabled in hosted (SaaS) mode.",
           )}
         </Text>
 

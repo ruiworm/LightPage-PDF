@@ -1,10 +1,7 @@
 import type { CSSProperties } from "react";
-import { useTranslation } from "react-i18next";
 import markUrl from "@app/assets/brand/branding-logo/logo-mark.svg";
 import wordmarkLightUrl from "@app/assets/brand/branding-logo/wordmark-light.svg";
 import wordmarkDarkUrl from "@app/assets/brand/branding-logo/wordmark-dark.svg";
-import wordmarkZhLightUrl from "@app/assets/brand/branding-logo/wordmark-zh-light.svg";
-import wordmarkZhDarkUrl from "@app/assets/brand/branding-logo/wordmark-zh-dark.svg";
 import "@app/ui/Logo.css";
 
 /** iconOnly = mark; textOnly = wordmark; iconAndText = both. */
@@ -41,11 +38,7 @@ export function Logo({
   style,
   alt,
 }: LogoProps) {
-  const { i18n } = useTranslation();
-  const isChinese = (i18n.resolvedLanguage || i18n.language || "").startsWith(
-    "zh",
-  );
-  const label = alt ?? (isChinese ? "轻页 PDF" : "LightPage PDF");
+  const label = alt ?? "PageWing PDF";
   const showIcon = variant === "iconOnly" || variant === "iconAndText";
   const showText = variant === "textOnly" || variant === "iconAndText";
 
@@ -80,13 +73,13 @@ export function Logo({
         <>
           <img
             className="sui-logo__wordmark sui-logo__wordmark--light"
-            src={isChinese ? wordmarkZhLightUrl : wordmarkLightUrl}
+            src={wordmarkLightUrl}
             alt={label}
             style={{ height: textHeight }}
           />
           <img
             className="sui-logo__wordmark sui-logo__wordmark--dark"
-            src={isChinese ? wordmarkZhDarkUrl : wordmarkDarkUrl}
+            src={wordmarkDarkUrl}
             alt={label}
             style={{ height: textHeight }}
           />

@@ -650,7 +650,7 @@ export default function SuperSearch({
           placeholder={
             isMobile
               ? t("superSearch.placeholderShort", "Search")
-              : t("superSearch.placeholder", "Search LightPage")
+              : t("superSearch.placeholder", "Search PageWing")
           }
           icon={<Icon name="search" size="1.1rem" />}
           autoComplete="off"

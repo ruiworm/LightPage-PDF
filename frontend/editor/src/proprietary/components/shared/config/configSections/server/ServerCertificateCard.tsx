@@ -30,7 +30,7 @@ export function ServerCertificateCard({
           )}
           info={t(
             "admin.settings.features.serverCertificate.enabled.description",
-            'Offer "Sign with LightPage PDF" using a certificate this server generates',
+            'Offer "Sign with PageWing PDF" using a certificate this server generates',
           )}
           pending={isFieldPending("serverCertificate.enabled")}
           checked={settings.serverCertificate?.enabled ?? true}
@@ -81,7 +81,7 @@ export function ServerCertificateCard({
                 },
               })
             }
-            placeholder="LightPage PDF"
+            placeholder="PageWing PDF"
             disabled={!loginEnabled}
           />
         </div>

@@ -8,7 +8,7 @@ import {
 
 it("updates the toolbar without rerendering document registration consumers", () => {
   const documentRender = vi.fn();
-  let toolbar: ReturnType<typeof useWorkbenchBar>;
+  let toolbar!: ReturnType<typeof useWorkbenchBar>;
   function Document() {
     documentRender(useWorkbenchBarActions());
     return null;

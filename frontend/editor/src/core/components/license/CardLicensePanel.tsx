@@ -73,7 +73,7 @@ export function CardLicensePanel({
         </span>
       </div>
       <p className="card-license-description">
-        使用轻页 PDF 专用卡密激活本机。激活后，有效期内可离线使用。
+        使用 PageWing PDF 专用卡密激活本机。激活后，有效期内可离线使用。
       </p>
       {activated && (
         <div className="card-license-summary">
@@ -93,7 +93,7 @@ export function CardLicensePanel({
       >
         <TextInput
           label={activated ? "更换卡密" : "卡密"}
-          placeholder="输入轻页 PDF 卡密"
+          placeholder="输入 PageWing PDF 卡密"
           type="password"
           autoComplete="off"
           spellCheck={false}
@@ -206,7 +206,7 @@ export function CardLicenseGate({ children }: { children: React.ReactNode }) {
   return (
     <main className="card-license-gate">
       <div className="card-license-gate-content">
-        <h1>轻页 PDF</h1>
+        <h1>PageWing PDF</h1>
         {!license.ready ? (
           <p role="status">正在检查本机授权…</p>
         ) : (

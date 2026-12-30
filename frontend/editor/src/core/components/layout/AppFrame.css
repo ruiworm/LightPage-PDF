@@ -12,7 +12,7 @@
 }
 
 .app-frame[data-navigation="true"] {
-  --app-nav-h: 3.5rem;
+  --app-nav-h: 2.875rem;
 }
 
 .app-frame__content {
@@ -25,5 +25,38 @@
 @media (max-width: 48rem) {
   .app-frame[data-navigation="true"] {
     --app-nav-h: 6.25rem;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .app-frame__content
+    :is(.files-page, .settings-page__main, .tool-library__content) {
+    animation: pane-enter var(--motion-spring);
+  }
+
+  .app-frame__content .files-page {
+    --pane-offset: -12px 0;
+  }
+
+  .app-frame__content .files-page:dir(rtl) {
+    --pane-offset: 12px 0;
+  }
+
+  /* Keep PDF coordinates stable while a retained canvas becomes visible. */
+  [data-workbench-view] .retained-view[aria-hidden="false"] {
+    animation: document-reveal 160ms ease-out;
+  }
+}
+
+@keyframes pane-enter {
+  from {
+    opacity: 0.6;
+    translate: var(--pane-offset, 0 9px);
+  }
+}
+
+@keyframes document-reveal {
+  from {
+    opacity: 0.72;
   }
 }

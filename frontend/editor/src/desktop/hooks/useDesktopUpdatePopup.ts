@@ -1,3 +1,4 @@
+import { isDesktopLite } from "@app/constants/desktopEdition";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { getVersion } from "@tauri-apps/api/app";
 import { updateService, UpdateSummary } from "@app/services/updateService";
@@ -6,7 +7,6 @@ import {
   desktopUpdateService,
   type CanInstallResult,
 } from "@app/services/desktopUpdateService";
-import { connectionModeService } from "@app/services/connectionModeService";
 
 const SNOOZE_KEY = "stirling-pdf-updater:snoozedUntil";
 const STARTUP_DELAY_MS = 15_000;
@@ -69,14 +69,10 @@ export function useDesktopUpdatePopup() {
 
   // Startup check
   useEffect(() => {
-    if (hasChecked.current) return;
+    if (isDesktopLite || hasChecked.current) return;
     hasChecked.current = true;
 
     const timer = setTimeout(async () => {
-      // In SaaS connection mode the cloud owns app versioning — the self-hosted
-      // update check + popup must never run (no external call, no modal).
-      if ((await connectionModeService.getCurrentMode()) === "saas") return;
-
       let mode: Awaited<ReturnType<typeof desktopUpdateService.getUpdateMode>> =
         "prompt";
       try {

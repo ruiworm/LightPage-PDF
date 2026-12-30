@@ -5,7 +5,6 @@ use std::sync::Mutex;
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 use crate::utils::{add_log, app_data_dir};
-use crate::state::connection_state::{AppConnectionState, ConnectionMode};
 
 /// Removes shutdown markers left by previous sessions. The current path cannot
 /// exist yet, so it is never a sweep target.
@@ -55,27 +54,14 @@ fn extract_port_from_running_log(log_line: &str) -> Option<u16> {
     None
 }
 
-// Check if backend is already running or starting
+// Serialize the check and reservation across WebViews. A second window can
+// attach to the same port even if the first has not yet spawned the child.
 fn check_backend_status() -> Result<(), String> {
-    // Check if backend is already running
-    {
-        let process_guard = BACKEND_PROCESS.lock().unwrap();
-        if process_guard.is_some() {
-            add_log("⚠️ Backend process already running, skipping start".to_string());
-            return Err("Backend already running".to_string());
-        }
+    let mut starting = BACKEND_STARTING.lock().unwrap();
+    if *starting || BACKEND_PROCESS.lock().unwrap().is_some() {
+        return Err("Backend already running or starting".to_string());
     }
-
-    // Check and set starting flag to prevent multiple simultaneous starts
-    {
-        let mut starting_guard = BACKEND_STARTING.lock().unwrap();
-        if *starting_guard {
-            add_log("⚠️ Backend already starting, skipping duplicate start".to_string());
-            return Err("Backend startup already in progress".to_string());
-        }
-        *starting_guard = true;
-    }
-
+    *starting = true;
     Ok(())
 }
 
@@ -122,7 +108,7 @@ fn find_backend_jar(resource_dir: &PathBuf) -> Result<PathBuf, String> {
         .collect();
 
     if jar_files.is_empty() {
-        let error_msg = "No LightPage PDF backend JAR found in libs directory.".to_string();
+        let error_msg = "No PageWing PDF backend JAR found in libs directory.".to_string();
         add_log(error_msg.clone());
         return Err(error_msg);
     }
@@ -284,6 +270,7 @@ fn run_stirling_pdf_jar(app: &tauri::AppHandle, java_path: &PathBuf, jar_path: &
         "-DSTIRLING_PDF_TAURI_MODE=true",
         &log_path_option,
         "-Dlogging.file.name=stirling-pdf.log",
+        "-Dserver.address=127.0.0.1",
         "-Dserver.port=0",  // Let OS assign an available port
         // No reverse proxy in front of the local sidecar, so don't trust forwarded headers.
         // Stops a LAN caller spoofing X-Forwarded-For to defeat the desktop-only signing gate.
@@ -291,11 +278,6 @@ fn run_stirling_pdf_jar(app: &tauri::AppHandle, java_path: &PathBuf, jar_path: &
         "-Dsecurity.enableLogin=false",  // Disable login for desktop mode
         "-Dsecurity.csrfDisabled=true",  // Disable CSRF for desktop mode
     ];
-
-    // Enable the login agreement on local desktop installs when it has been provisioned.
-    if crate::commands::connection::login_agreement_enabled(app) {
-        java_options.push("-Dlegal.loginAgreement.enabled=true");
-    }
 
     if office_path.is_file() {
         java_options.push(&office_path_option);
@@ -489,6 +471,7 @@ fn monitor_backend_output(mut rx: tauri::async_runtime::Receiver<tauri_plugin_sh
                     }
                     BACKEND_EXITED.store(true, Ordering::Release);
                     let mut process_guard = BACKEND_PROCESS.lock().unwrap();
+                    *BACKEND_PORT.lock().unwrap() = None;
                     *process_guard = None;
                 }
                 _ => {
@@ -507,31 +490,8 @@ fn monitor_backend_output(mut rx: tauri::async_runtime::Receiver<tauri_plugin_sh
 #[tauri::command]
 pub async fn start_backend(
     app: tauri::AppHandle,
-    connection_state: tauri::State<'_, AppConnectionState>,
 ) -> Result<String, String> {
     add_log("🚀 start_backend() called - Attempting to start backend with bundled JRE...".to_string());
-
-    // Check connection mode
-    let mode = {
-        let state = connection_state.0.lock().map_err(|e| {
-            let error_msg = format!("❌ Failed to access connection state: {}", e);
-            add_log(error_msg.clone());
-            error_msg
-        })?;
-        state.mode.clone()
-    };
-
-    match mode {
-        ConnectionMode::SaaS => {
-            add_log("☁️ Running in SaaS mode - starting local backend".to_string());
-        }
-        ConnectionMode::SelfHosted => {
-            add_log("🌐 Running in Self-Hosted mode - starting local backend (for hybrid execution support)".to_string());
-        }
-        ConnectionMode::Local => {
-            add_log("💻 Running in Local-only mode - starting local backend".to_string());
-        }
-    }
 
     // Check if backend is already running or starting
     if let Err(msg) = check_backend_status() {
@@ -582,9 +542,13 @@ pub async fn start_backend(
 
 // Get the dynamically assigned backend port
 #[tauri::command]
-pub fn get_backend_port() -> Option<u16> {
-    let port_guard = BACKEND_PORT.lock().unwrap();
-    *port_guard
+pub fn get_backend_port() -> Result<Option<u16>, String> {
+    let starting = BACKEND_STARTING.lock().unwrap();
+    let child = BACKEND_PROCESS.lock().unwrap();
+    if !*starting && child.is_none() {
+        return Err("Bundled backend exited before becoming ready".to_string());
+    }
+    Ok(*BACKEND_PORT.lock().unwrap())
 }
 
 // Stop the backend on app exit: request a graceful Spring shutdown, then force.

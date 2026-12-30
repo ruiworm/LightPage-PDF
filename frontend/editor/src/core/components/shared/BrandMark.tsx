@@ -18,7 +18,7 @@ export function BrandMark({ height = "1.6rem", className }: BrandMarkProps) {
       className={`sui-brandmark${className ? ` ${className}` : ""}`}
       style={{ height, width: height }}
       role="img"
-      aria-label="LightPage PDF"
+      aria-label="PageWing PDF"
     >
       <img className="sui-brandmark__logo" src={markUrl} alt="" aria-hidden />
       <Icon

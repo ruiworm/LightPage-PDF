@@ -997,10 +997,10 @@ export default function MobileScannerPage() {
         >
           <Group gap="sm" align="center" wrap="nowrap">
             <LogoIcon
-              alt={t("home.mobile.brandAlt", "LightPage PDF logo")}
+              alt={t("home.mobile.brandAlt", "PageWing PDF logo")}
               style={{ height: FLUID.logo, width: FLUID.logo }}
             />
-            <Wordmark alt="LightPage PDF" style={{ height: FLUID.wordmark }} />
+            <Wordmark alt="PageWing PDF" style={{ height: FLUID.wordmark }} />
           </Group>
         </Box>
       )}

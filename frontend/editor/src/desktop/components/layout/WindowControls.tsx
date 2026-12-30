@@ -41,7 +41,11 @@ export function WindowControls({
   }, [native, isWindows]);
 
   useEffect(() => {
-    if (!native || (placement === "navigation" && !isWindows)) return;
+    if (
+      !native ||
+      (placement === "navigation" && !isWindows && os !== DesktopOs.Mac)
+    )
+      return;
     const selector =
       placement === "caption"
         ? "[data-title-bar-strip]"
@@ -95,7 +99,7 @@ export function WindowControls({
       document.removeEventListener("mousemove", onMouseMove);
       document.removeEventListener("mouseup", onMouseUp);
     };
-  }, [native, isWindows, placement]);
+  }, [native, isWindows, os, placement]);
 
   if (!native || !isWindows) return null;
   const minimizeLabel = t("desktop.titleBar.minimize", "Minimize");

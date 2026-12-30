@@ -2,6 +2,7 @@ name: macOS test package
 
 on:
   workflow_dispatch:
+  workflow_call:
 
 permissions:
   contents: read
@@ -72,12 +73,27 @@ jobs:
           task desktop:jlink
           task frontend:prepare MODE=desktop
 
+      - name: Select Homebrew formulae with prebuilt Intel packages
+        if: matrix.arch == 'x64'
+        run: |
+          core="$(brew --repository)/Library/Taps/homebrew/homebrew-core"
+          git init "$core"
+          git -C "$core" fetch --depth=1 https://github.com/Homebrew/homebrew-core.git ecddef0bc668f1c358077ab7b07528ee046356fb
+          git -C "$core" checkout --detach FETCH_HEAD
+
       - name: Prepare bundled document components
-        timeout-minutes: 15
+        timeout-minutes: 30
+        env:
+          HOMEBREW_NO_INSTALL_FROM_API: ${{ matrix.arch == 'x64' && '1' || '' }}
+          HOMEBREW_NO_INSTALL_UPGRADE: "1"
         run: task desktop:components:macos
 
       - name: Check desktop types
         run: task frontend:typecheck:desktop
+
+      - name: Run core and desktop regression tests
+        working-directory: frontend/editor
+        run: npx vitest run --project core --project desktop --minWorkers=1 --maxWorkers=3
 
       - name: Test native host
         working-directory: frontend/editor/src-tauri
@@ -94,15 +110,15 @@ jobs:
         run: |
           node scripts/check-desktop-assets.mjs
           bundle=frontend/editor/src-tauri/target/release/bundle
-          app="$bundle/macos/LightPage PDF.app"
+          app="$bundle/macos/PageWing PDF.app"
           test -d "$app"
-          test -x "$app/Contents/MacOS/LightPage-PDF"
+          test -x "$app/Contents/MacOS/PageWing-PDF"
           test -z "$(find "$app/Contents/Resources/libs" -name 'stirling-pdf-*.jar' -print -quit)"
           codesign --verify --deep --strict "$app"
           bash scripts/smoke-bundled-backend-macos.sh "$app/Contents/Resources"
-          ditto -c -k --sequesterRsrc --keepParent "$app" "$bundle/LightPage-PDF-macOS-${{ matrix.arch }}.app.zip"
+          ditto -c -k --sequesterRsrc --keepParent "$app" "$bundle/PageWing-PDF-macOS-${{ matrix.arch }}.app.zip"
           find "$bundle/dmg" -name '*.dmg' -exec shasum -a 256 {} \; > "$bundle/SHA256SUMS.txt"
-          shasum -a 256 "$bundle/LightPage-PDF-macOS-${{ matrix.arch }}.app.zip" >> "$bundle/SHA256SUMS.txt"
+          shasum -a 256 "$bundle/PageWing-PDF-macOS-${{ matrix.arch }}.app.zip" >> "$bundle/SHA256SUMS.txt"
           test -s "$bundle/SHA256SUMS.txt"
           stat -f '%z %N' "$bundle"/dmg/*.dmg "$bundle"/*.app.zip
           du -sk "$app"
@@ -110,7 +126,7 @@ jobs:
       - name: Upload macOS DMG installer
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
-          name: LightPage-PDF-macOS-${{ matrix.arch }}-DMG-${{ github.run_number }}
+          name: PageWing-PDF-macOS-${{ matrix.arch }}-DMG-${{ github.run_number }}
           path: |
             frontend/editor/src-tauri/target/release/bundle/dmg/*.dmg
             frontend/editor/src-tauri/target/release/bundle/SHA256SUMS.txt
@@ -121,7 +137,7 @@ jobs:
       - name: Upload macOS application archive
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
-          name: LightPage-PDF-macOS-${{ matrix.arch }}-APP-${{ github.run_number }}
+          name: PageWing-PDF-macOS-${{ matrix.arch }}-APP-${{ github.run_number }}
           path: |
             frontend/editor/src-tauri/target/release/bundle/*.app.zip
             frontend/editor/src-tauri/target/release/bundle/SHA256SUMS.txt

@@ -1,6 +1,6 @@
 import { useEffect, useState, type ReactNode } from "react";
-import { fireEvent, render, screen } from "@testing-library/react";
-import { beforeEach, expect, it, vi } from "vitest";
+import { act, fireEvent, render, screen } from "@testing-library/react";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import Workbench from "@app/components/layout/Workbench";
 import { RetainedView } from "@app/components/layout/RetainedView";
 
@@ -12,6 +12,8 @@ const session = vi.hoisted(() => ({
   editorCloses: 0,
   textEditorOpens: 0,
   textEditorCloses: 0,
+  loading: false,
+  handleToolSelect: vi.fn(),
   setWorkbench: vi.fn(),
   setPageEditorFunctions: vi.fn(),
 }));
@@ -19,16 +21,13 @@ vi.mock("@mantine/core", () => {
   const Surface = ({ children }: { children: ReactNode }) => (
     <div>{children}</div>
   );
-  return {
-    Box: Surface,
-    Center: Surface,
-    Stack: Surface,
-    Text: Surface,
-    Loader: () => null,
-  };
+  return { Box: Surface };
 });
 vi.mock("@app/contexts/FileContext", () => ({
-  useAllFiles: () => ({ files: [{ fileId: "pdf" }], fileIds: ["pdf"] }),
+  useAllFiles: () => ({
+    files: session.loading ? [] : [{ fileId: "pdf" }],
+    fileIds: ["pdf"],
+  }),
 }));
 vi.mock("@app/contexts/ViewerContext", () => ({
   useViewer: () => ({ activeFileId: "pdf" }),
@@ -56,7 +55,7 @@ vi.mock("@app/contexts/ToolWorkflowContext", () => ({
       },
     ],
     readerMode: false,
-    handleToolSelect: vi.fn(),
+    handleToolSelect: session.handleToolSelect,
     selectedToolKey: null,
   }),
 }));
@@ -72,11 +71,45 @@ function TextEditSession() {
 }
 
 beforeEach(() => {
+  session.loading = false;
+  session.handleToolSelect.mockClear();
+  session.setWorkbench.mockClear();
   session.view = "viewer";
   session.viewerOpens = session.viewerCloses = 0;
   session.editorOpens = session.editorCloses = 0;
   session.textEditorOpens = session.textEditorCloses = 0;
 });
+
+afterEach(() => {
+  vi.useRealTimers();
+  sessionStorage.removeItem("previousMode");
+});
+
+it("shows a delayed status only while document bytes are pending", () => {
+  vi.useFakeTimers();
+  session.loading = true;
+  const app = render(<Workbench />);
+  expect(screen.queryByRole("status")).toBeNull();
+  act(() => vi.advanceTimersByTime(180));
+  expect(screen.getByRole("status")).toBeVisible();
+  app.unmount();
+  expect(vi.getTimerCount()).toBe(0);
+});
+
+it.each(["split", "compress", "convert"])(
+  "closes a preview back to %s exactly once",
+  async (mode) => {
+    sessionStorage.setItem("previousMode", mode);
+    render(<Workbench />);
+    const close = await screen.findByTestId("pdf-document");
+    fireEvent.click(close);
+    expect(session.handleToolSelect).toHaveBeenCalledWith(mode);
+    expect(sessionStorage.getItem("previousMode")).toBeNull();
+    fireEvent.click(close);
+    expect(session.handleToolSelect).toHaveBeenCalledTimes(1);
+    expect(session.setWorkbench).toHaveBeenCalledWith("viewer");
+  },
+);
 
 it("opens each document view once across three repeated tab cycles", async () => {
   const app = render(<Workbench />);
@@ -111,14 +144,18 @@ vi.mock("@app/components/shared/DismissAllErrorsButton", () => ({
 }));
 vi.mock("@app/components/chat/ChatFAB", () => ({ ChatFAB: () => null }));
 vi.mock("@app/components/viewer/Viewer", () => ({
-  default: function DocumentSession() {
+  default: function DocumentSession({ onClose }: { onClose: () => void }) {
     useEffect(() => {
       session.viewerOpens++;
       return () => {
         session.viewerCloses++;
       };
     }, []);
-    return <div data-testid="pdf-document">PDF</div>;
+    return (
+      <button data-testid="pdf-document" onClick={onClose}>
+        Close preview
+      </button>
+    );
   },
 }));
 vi.mock("@app/components/pageEditor/PageEditor", () => ({

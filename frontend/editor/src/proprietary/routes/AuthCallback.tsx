@@ -133,12 +133,12 @@ export default function AuthCallback() {
       <div className="auth-logo-block">
         <img
           src={loginHeader}
-          alt="LightPage PDF"
+          alt="PageWing PDF"
           className="auth-logo-header auth-logo-header--light"
         />
         <img
           src={withBasePath("/modern-logo/LoginDarkModeHeader.svg")}
-          alt="LightPage PDF"
+          alt="PageWing PDF"
           className="auth-logo-header auth-logo-header--dark"
         />
       </div>

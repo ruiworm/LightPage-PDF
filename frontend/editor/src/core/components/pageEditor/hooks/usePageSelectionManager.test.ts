@@ -12,6 +12,7 @@ const documentFor = (ids: string[]): PDFDocument => ({
   pages: ids.map((id, index) => ({
     id,
     pageNumber: index + 1,
+    originalPageNumber: index + 1,
     thumbnail: null,
     rotation: 0,
     selected: false,

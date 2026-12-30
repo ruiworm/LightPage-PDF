@@ -1,6 +1,6 @@
 {
-  "short_name": "轻页 PDF",
-  "name": "LightPage PDF",
+  "short_name": "PageWing",
+  "name": "PageWing PDF",
   "icons": [
     {
       "src": "modern-logo/favicon.ico",
@@ -22,5 +22,5 @@
   "display": "standalone",
   "theme_color": "#0B5BFF",
   "background_color": "#ffffff",
-  "description": "轻页 PDF · Make PDF effortless"
+  "description": "PageWing PDF · Make PDF effortless"
 }

@@ -16,7 +16,7 @@ interface RecoveryEntry {
   aliases: AliasRecoveryInput["aliases"];
 }
 
-async function digest(data: ArrayBuffer): Promise<string> {
+export async function digest(data: ArrayBuffer): Promise<string> {
   const hash = await crypto.subtle.digest("SHA-256", data);
   return Array.from(new Uint8Array(hash), (byte) =>
     byte.toString(16).padStart(2, "0"),

@@ -57,3 +57,28 @@ await checkPdf(recognized, "OCR");
 const text = await post("/api/v1/convert/pdf/text", "ocr.pdf", recognized, { outputFormat: "txt" });
 assert.match(new TextDecoder().decode(text), /LIGHTPAGE/);
 console.log("OCR: recognized text is selectable and extractable");
+
+if (process.env.LIGHTPAGE_TEST_PAGE_TOOLS === "1") {
+  input.addPage([300, 400]);
+  const pages = await input.save();
+  const extracted = await checkPdf(await post("/api/v1/general/rearrange-pages", "pages.pdf", pages, { pageNumbers: "2" }), "Extract");
+  assert.equal(extracted.getPageCount(), 1);
+  assert.equal(extracted.getPage(0).getWidth(), 300);
+  const crop = await checkPdf(await post("/api/v1/general/crop", "crop.pdf", bytes, {
+    x: 20, y: 20, width: 250, height: 300, autoCrop: false, pageNumbers: "1",
+  }), "Crop");
+  assert.equal(crop.getPage(0).getCropBox().width, 250);
+  await checkPdf(await post("/api/v1/security/add-watermark", "stamp.pdf", bytes, {
+    watermarkType: "text", watermarkText: "TEST", fontSize: 12, rotation: 0, opacity: 0.5,
+    widthSpacer: 50, heightSpacer: 50, alphabet: "roman", customColor: "#d3d3d3",
+  }), "Watermark");
+  const password = "sample-test";
+  const locked = await post("/api/v1/security/add-password", "lock.pdf", bytes, {
+    password, ownerPassword: "sample-owner", keyLength: 256,
+  });
+  assert((await PDFDocument.load(locked, { ignoreEncryption: true })).isEncrypted);
+  await checkPdf(await post("/api/v1/security/remove-password", "unlock.pdf", locked, { password }), "Unlock");
+  await checkPdf(await post("/api/v1/misc/compress-pdf", "compress.pdf", bytes, {
+    optimizeLevel: 5, grayscale: false, lineArt: false, linearize: false,
+  }), "Compress");
+}

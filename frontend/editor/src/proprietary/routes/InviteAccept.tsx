@@ -45,12 +45,12 @@ export default function InviteAccept() {
 
   // Set document meta
   useDocumentMeta({
-    title: `${t("invite.welcome", "Welcome to LightPage PDF")} - LightPage PDF`,
+    title: `${t("invite.welcome", "Welcome to PageWing PDF")} - PageWing PDF`,
     description: t(
       "app.description",
       "A free, private PDF editor you can run on any infrastructure.",
     ),
-    ogTitle: `${t("invite.welcome", "Welcome to LightPage PDF")} - LightPage PDF`,
+    ogTitle: `${t("invite.welcome", "Welcome to PageWing PDF")} - PageWing PDF`,
     ogDescription: t(
       "app.description",
       "A free, private PDF editor you can run on any infrastructure.",

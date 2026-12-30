@@ -1,8 +1,8 @@
 {
   "libreoffice": {
-    "file": "LibreOffice_26.2.6_Win_x86-64.msi",
-    "url": "https://download.documentfoundation.org/libreoffice/stable/26.2.6/win/x86_64/LibreOffice_26.2.6_Win_x86-64.msi",
-    "sha256": "f9877032fd908beb9c0ddf06df4af5c2e85f419c42e14876c4cce5aae5fb2660"
+    "file": "LibreOffice_26.2.7_Win_x86-64.msi",
+    "url": "https://download.documentfoundation.org/libreoffice/stable/26.2.7/win/x86_64/LibreOffice_26.2.7_Win_x86-64.msi",
+    "sha256": "480fecf759fc6393bd614fbf43753eb95a8198fc1a065d41b727e3b664cd1e59"
   },
   "tesseract": {
     "file": "tesseract.exe",

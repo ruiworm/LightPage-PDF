@@ -106,7 +106,7 @@ export function CustomMetadataCard({
                 },
               })
             }
-            placeholder="LightPage PDF"
+            placeholder="PageWing PDF"
             disabled={!loginEnabled}
           />
         </div>
@@ -142,7 +142,7 @@ export function CustomMetadataCard({
                 },
               })
             }
-            placeholder="LightPage PDF"
+            placeholder="PageWing PDF"
             disabled={!loginEnabled}
           />
         </div>

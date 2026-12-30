@@ -9,7 +9,7 @@ function WelcomeSlideTitle() {
 
   return (
     <span className={styles.welcomeTitleContainer}>
-      {t("onboarding.welcomeSlide.title", "Welcome to LightPage")}
+      {t("onboarding.welcomeSlide.title", "Welcome to PageWing")}
       <span className={styles.v2Badge}>V2</span>
     </span>
   );
@@ -20,7 +20,7 @@ const WelcomeSlideBody = () => (
     <Trans
       i18nKey="onboarding.welcomeSlide.body"
       components={{ strong: <strong /> }}
-      defaults="LightPage PDF is now ready for teams of all sizes. This update includes a new layout, powerful new admin capabilities, and our most requested feature - <strong>Edit Text</strong>."
+      defaults="PageWing PDF is now ready for teams of all sizes. This update includes a new layout, powerful new admin capabilities, and our most requested feature - <strong>Edit Text</strong>."
     />
   </span>
 );

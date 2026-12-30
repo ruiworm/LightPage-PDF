@@ -1,298 +1,87 @@
+import { beforeEach, expect, it, vi } from "vitest";
 import type { AxiosInstance } from "axios";
-import { describe, expect, test, vi, beforeEach, afterEach } from "vitest";
-import { OPEN_SIGN_IN_EVENT } from "@app/constants/signInEvents";
-import { expectConsole } from "@app/tests/failOnConsole";
-import { alert } from "@app/components/toast";
+import { create } from "@app/services/tauriHttpClient";
+import { setupApiInterceptors } from "@app/services/apiClientSetup";
 
-// Exercise the error-interceptor logic against a hand-rolled axios-like
-// client; transitive imports are mocked out so this is a pure unit test.
-
-const { getAccessTokenMock } = vi.hoisted(() => ({
-  getAccessTokenMock: vi.fn(),
+const { fetchMock, backend } = vi.hoisted(() => ({
+  fetchMock: vi.fn(),
+  backend: {
+    isOnline: false,
+    getBackendUrl: vi.fn(),
+    startBackend: vi.fn(),
+  },
 }));
-
-vi.mock("@app/auth/session", () => ({ getAccessToken: getAccessTokenMock }));
-vi.mock("@app/components/toast", () => ({ alert: vi.fn() }));
-vi.mock("@core/services/apiClientSetup", () => ({
-  setupApiInterceptors: vi.fn(),
-  getAuthHeaders: vi.fn(),
-}));
+vi.mock("@tauri-apps/plugin-http", () => ({ fetch: fetchMock }));
 vi.mock("@app/services/tauriBackendService", () => ({
-  tauriBackendService: {
-    isOnline: true,
-    getBackendStatus: () => "healthy",
-    getBackendPort: () => 8080,
-  },
-}));
-vi.mock("@app/constants/backendErrors", () => ({
-  createBackendNotReadyError: () => new Error("backend not ready"),
-}));
-vi.mock("@app/services/operationRouter", () => ({
-  operationRouter: {
-    isSelfHostedMode: vi.fn().mockResolvedValue(true),
-    isSaaSMode: vi.fn().mockResolvedValue(false),
-    getBaseUrl: vi.fn().mockResolvedValue("https://example.test"),
-    shouldSkipBackendReadyCheck: vi.fn().mockResolvedValue(false),
-  },
-}));
-vi.mock("@app/services/authService", () => ({
-  authService: {
-    awaitRefreshIfInProgress: vi.fn().mockResolvedValue(undefined),
-    getAuthToken: vi.fn().mockResolvedValue(null),
-    refreshToken: vi.fn().mockResolvedValue(false),
-    refreshSupabaseToken: vi.fn().mockResolvedValue(false),
-  },
-}));
-vi.mock("@app/services/connectionModeService", () => ({
-  connectionModeService: {
-    getServerConfig: vi.fn().mockResolvedValue({ url: "https://example.test" }),
-  },
-}));
-vi.mock("@app/constants/connection", () => ({
-  STIRLING_SAAS_URL: "https://saas.test",
-  STIRLING_SAAS_BACKEND_API_URL: "https://api.saas.test",
-}));
-vi.mock("@app/i18n", () => ({
-  default: { t: (_key: string, fallback: string) => fallback || _key },
+  tauriBackendService: backend,
 }));
 
-import {
-  setupApiInterceptors,
-  getAuthHeaders,
-} from "@app/services/apiClientSetup";
-import { operationRouter } from "@app/services/operationRouter";
+const client = create({ baseURL: "" });
+setupApiInterceptors(client as unknown as AxiosInstance);
 
-type Interceptor = (value: unknown) => unknown;
-
-type Handlers = {
-  request: Interceptor[];
-  responseFulfilled: Interceptor[];
-  responseRejected: Interceptor[];
-};
-
-type MockClient = {
-  interceptors: {
-    request: { use: (onFulfilled: Interceptor) => void };
-    response: {
-      use: (onFulfilled: Interceptor, onRejected: Interceptor) => void;
-    };
-  };
-  request: ReturnType<typeof vi.fn>;
-};
-
-function makeMockClient(): { client: MockClient; handlers: Handlers } {
-  const handlers: Handlers = {
-    request: [],
-    responseFulfilled: [],
-    responseRejected: [],
-  };
-  const client: MockClient = {
-    interceptors: {
-      request: {
-        use: (onFulfilled) => {
-          handlers.request.push(onFulfilled);
-        },
-      },
-      response: {
-        use: (onFulfilled, onRejected) => {
-          handlers.responseFulfilled.push(onFulfilled);
-          handlers.responseRejected.push(onRejected);
-        },
-      },
-    },
-    // Must exist on the mock; not exercised by these tests.
-    request: vi.fn(),
-  };
-  return { client, handlers };
-}
-
-async function triggerErrorInterceptor(
-  handlers: Handlers,
-  error: unknown,
-): Promise<void> {
-  const handler = handlers.responseRejected[0];
-  expect(handler).toBeTypeOf("function");
-  // The interceptor re-rejects after handling; swallow it.
-  await Promise.resolve(handler(error)).catch(() => {});
-}
-
-describe("desktop apiClientSetup - 403 handling", () => {
-  beforeEach(() => {
-    vi.mocked(alert).mockClear();
+beforeEach(() => {
+  vi.clearAllMocks();
+  backend.isOnline = false;
+  backend.getBackendUrl.mockReturnValue(null);
+  backend.startBackend.mockImplementation(async () => {
+    backend.isOnline = true;
+    backend.getBackendUrl.mockReturnValue("http://127.0.0.1:12345");
   });
-
-  test("a 403 stays quiet when the caller opted out per request", async () => {
-    const { client, handlers } = makeMockClient();
-    setupApiInterceptors(client as unknown as AxiosInstance);
-
-    await triggerErrorInterceptor(handlers, {
-      response: { status: 403 },
-      config: {
-        url: "/api/v1/policies/classify/meter",
-        suppressErrorToast: true,
-      },
-    });
-
-    expect(alert).not.toHaveBeenCalled();
-  });
-
-  test("leaves permission toasts to the HTTP error handler", async () => {
-    const { client, handlers } = makeMockClient();
-    setupApiInterceptors(client as unknown as AxiosInstance);
-
-    await triggerErrorInterceptor(handlers, {
-      response: { status: 403 },
-      config: { url: "/api/v1/general/merge-pdfs" },
-    });
-
-    expect(alert).not.toHaveBeenCalled();
-  });
+  fetchMock.mockImplementation(async () => Response.json({ ok: true }));
 });
 
-describe("desktop apiClientSetup - 401 silent-path", () => {
-  let events: Event[];
-  let listener: (e: Event) => void;
-
-  beforeEach(() => {
-    events = [];
-    listener = (e: Event) => events.push(e);
-    window.addEventListener(OPEN_SIGN_IN_EVENT, listener);
-  });
-
-  afterEach(() => {
-    window.removeEventListener(OPEN_SIGN_IN_EVENT, listener);
-  });
-
-  test("POST 401 without Authorization dispatches sign-in modal event", async () => {
-    expectConsole.warn(/\[apiClientSetup\] 401 on path/);
-    const { client, handlers } = makeMockClient();
-    setupApiInterceptors(client as unknown as AxiosInstance);
-    await triggerErrorInterceptor(handlers, {
-      response: { status: 401 },
-      config: {
-        method: "post",
-        url: "/api/v1/general/merge-pdfs",
-        headers: {},
-      },
-    });
-    expect(events).toHaveLength(1);
-    expect(events[0].type).toBe(OPEN_SIGN_IN_EVENT);
-  });
-
-  test("GET 401 without Authorization stays silent (background probe)", async () => {
-    expectConsole.warn(/\[apiClientSetup\] 401 on path/);
-    const { client, handlers } = makeMockClient();
-    setupApiInterceptors(client as unknown as AxiosInstance);
-    await triggerErrorInterceptor(handlers, {
-      response: { status: 401 },
-      config: {
-        method: "get",
-        url: "/api/v1/config/endpoint-enabled",
-        headers: {},
-      },
-    });
-    expect(events).toHaveLength(0);
-  });
-
-  test("401 on auth probe (/api/v1/auth/me) never dispatches the modal", async () => {
-    const { client, handlers } = makeMockClient();
-    setupApiInterceptors(client as unknown as AxiosInstance);
-    await triggerErrorInterceptor(handlers, {
-      response: { status: 401 },
-      config: { method: "get", url: "/api/v1/auth/me", headers: {} },
-    });
-    expect(events).toHaveLength(0);
-  });
-
-  test("401 with skipAuthRedirect set never dispatches the modal", async () => {
-    expectConsole.warn(/\[apiClientSetup\] 401 on path/);
-    const { client, handlers } = makeMockClient();
-    setupApiInterceptors(client as unknown as AxiosInstance);
-    await triggerErrorInterceptor(handlers, {
-      response: { status: 401 },
-      config: {
-        method: "post",
-        url: "/api/v1/general/merge-pdfs",
-        headers: {},
-        skipAuthRedirect: true,
-      },
-    });
-    expect(events).toHaveLength(0);
-  });
+it.each([
+  "https://example.org/api/v1/general/rotate-pdf",
+  "/api/v1/auth/login",
+  "/api/v1/team/list",
+])("rejects %s without starting Java or sending a request", async (url) => {
+  await expect(client.get(url)).rejects.toThrow("Local PDF requests only");
+  expect(backend.startBackend).not.toHaveBeenCalled();
+  expect(fetchMock).not.toHaveBeenCalled();
 });
 
-describe("desktop request interceptor - auth for SaaS-backend requests", () => {
-  type ReqConfig = {
-    url: string;
-    method: string;
-    headers: Record<string, string>;
-  };
+it("keeps Java idle for configuration probes", async () => {
+  await expect(client.get("/api/v1/config/app-config")).rejects.toThrow();
+  expect(backend.startBackend).not.toHaveBeenCalled();
+  expect(fetchMock).not.toHaveBeenCalled();
+});
 
-  async function runRequestInterceptor(config: ReqConfig): Promise<ReqConfig> {
-    const { client, handlers } = makeMockClient();
-    setupApiInterceptors(client as unknown as AxiosInstance);
-    const handler = handlers.request[0];
-    expect(handler).toBeTypeOf("function");
-    return (await handler(config)) as ReqConfig;
+it("uses the bundled backend for tools without forwarding credentials", async () => {
+  const url = "/api/v1/general/rotate-pdf";
+  await client.post(url, null, {
+    baseURL: "https://example.org",
+    headers: { Authorization: "Bearer test" },
+  });
+  await client.post(url);
+  expect(backend.startBackend).toHaveBeenCalledTimes(1);
+  expect(fetchMock).toHaveBeenCalledTimes(2);
+  for (const [target, options] of fetchMock.mock.calls) {
+    expect(target).toBe("http://127.0.0.1:12345" + url);
+    expect(options.credentials).toBe("omit");
+    expect(new Headers(options.headers).has("Authorization")).toBe(false);
   }
-
-  beforeEach(() => {
-    getAccessTokenMock.mockReset();
-    // SaaS mode (not self-hosted), local-first routing for tool paths.
-    vi.mocked(operationRouter.isSelfHostedMode).mockResolvedValue(false);
-    vi.mocked(operationRouter.isSaaSMode).mockResolvedValue(true);
-    vi.mocked(operationRouter.getBaseUrl).mockResolvedValue(
-      "http://localhost:8080",
-    );
-    vi.mocked(operationRouter.shouldSkipBackendReadyCheck).mockResolvedValue(
-      true,
-    );
-  });
-
-  test("attaches the Bearer token to an absolute SaaS-backend URL (AI file download)", async () => {
-    getAccessTokenMock.mockResolvedValue("jwt-123");
-    const result = await runRequestInterceptor({
-      url: "https://api.saas.test/api/v1/general/files/abc",
-      method: "get",
-      headers: {},
-    });
-    expect(result.headers.Authorization).toBe("Bearer jwt-123");
-  });
-
-  test("does NOT attach a token to a relative, local-routed tool request", async () => {
-    getAccessTokenMock.mockResolvedValue("jwt-123");
-    const result = await runRequestInterceptor({
-      url: "/api/v1/general/merge-pdfs",
-      method: "get",
-      headers: {},
-    });
-    expect(result.headers.Authorization).toBeUndefined();
-  });
-
-  test("rejects routing failures before a request can reach the default backend", async () => {
-    vi.mocked(operationRouter.getBaseUrl).mockRejectedValueOnce(
-      new Error("Sign in required"),
-    );
-    await expect(
-      runRequestInterceptor({
-        url: "/api/v1/policies/run",
-        method: "post",
-        headers: {},
-      }),
-    ).rejects.toThrow("Sign in required");
-  });
 });
 
-describe("desktop getAuthHeaders (raw fetch / AI SSE stream)", () => {
-  beforeEach(() => getAccessTokenMock.mockReset());
+vi.mock("@app/services/tauriLocalProxy", () => ({
+  shouldUseFastLocalTransport: () => false,
+}));
+vi.mock("@app/services/pdfWorkerManager", () => ({
+  pdfWorkerManager: {
+    createDocument: async () => ({ numPages: 5 }),
+    destroyDocument: vi.fn(),
+  },
+}));
 
-  test("attaches the Tauri-store JWT as a Bearer header", async () => {
-    getAccessTokenMock.mockResolvedValue("jwt-123");
-    expect(await getAuthHeaders()).toEqual({ Authorization: "Bearer jwt-123" });
-  });
-
-  test("returns no header when there is no token", async () => {
-    getAccessTokenMock.mockResolvedValue(null);
-    expect(await getAuthHeaders()).toEqual({});
-  });
+it("sends retained pages to the local engine when deletion needs a fallback", async () => {
+  const data = new FormData();
+  const file = new File(["sample"], "pages.pdf");
+  Object.assign(file, { arrayBuffer: async () => new ArrayBuffer(0) });
+  data.append("fileInput", file);
+  data.append("pageNumbers", "1,3");
+  await client.post("/api/v1/general/remove-pages", data);
+  expect(backend.startBackend).toHaveBeenCalledOnce();
+  const [url, options] = fetchMock.mock.calls[0];
+  expect(url).toBe("http://127.0.0.1:12345/api/v1/general/rearrange-pages");
+  expect(options.body.get("pageNumbers")).toBe("2,4,5");
+  expect(data.get("pageNumbers")).toBe("1,3");
 });

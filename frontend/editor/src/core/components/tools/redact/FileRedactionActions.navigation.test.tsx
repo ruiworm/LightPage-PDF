@@ -16,6 +16,7 @@ const session = vi.hoisted(() => ({
   activeDocumentId: "legacy",
   activePageIndex: 0,
   busy: false,
+  hits: [],
   errors: [],
   setActivePage: vi.fn(),
 }));

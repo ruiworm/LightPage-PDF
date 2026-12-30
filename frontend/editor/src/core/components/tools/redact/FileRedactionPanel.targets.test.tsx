@@ -8,7 +8,7 @@ import {
 } from "@testing-library/react";
 import { beforeEach, afterEach, expect, it, vi } from "vitest";
 import { defaultRedactionSettings } from "@app/services/fileRedaction/rules";
-import { createStirlingFile } from "@app/types/fileContext";
+import { createStirlingFile, type FileId } from "@app/types/fileContext";
 import FileRedactionPanel from "@app/components/tools/redact/FileRedactionPanel";
 
 const mocks = vi.hoisted(() => ({
@@ -47,13 +47,13 @@ vi.mock("@app/components/tools/redact/FileRedactionActions", () => ({
 beforeEach(() => {
   vi.clearAllMocks();
   mocks.files = [
-    createStirlingFile(new File(["pdf"], "current.pdf"), "pdf"),
-    createStirlingFile(new File(["xlsx"], "other.xlsx"), "xlsx"),
+    createStirlingFile(new File(["pdf"], "current.pdf"), "pdf" as FileId),
+    createStirlingFile(new File(["xlsx"], "other.xlsx"), "xlsx" as FileId),
   ];
   mocks.selected = [mocks.files[1]];
   mocks.active = "pdf";
   mocks.errors = [];
-  mocks.analyse.mockResolvedValue(undefined);
+  mocks.analyse.mockResolvedValue(true);
   mocks.addFiles.mockResolvedValue([{ fileId: "new" }]);
 });
 afterEach(cleanup);

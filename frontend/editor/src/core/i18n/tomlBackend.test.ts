@@ -22,23 +22,26 @@ function loadTranslation(language: string, content: string): Promise<unknown> {
   });
 }
 
-describe("localized product branding", () => {
-  it("uses the Chinese brand in Chinese welcome text", async () => {
+describe("product branding across locales", () => {
+  it("keeps the PageWing name in Chinese welcome text", async () => {
     const data = await loadTranslation(
       "zh-CN",
       'welcome = "欢迎使用 Stirling PDF"\nlabel = "Stirling-PDF"',
     );
-    expect(data).toEqual({ welcome: "欢迎使用 轻页 PDF", label: "轻页 PDF" });
+    expect(data).toEqual({
+      welcome: "欢迎使用 PageWing PDF",
+      label: "PageWing PDF",
+    });
   });
 
-  it("uses the English brand in other locales", async () => {
+  it("uses the same name in English", async () => {
     const data = await loadTranslation(
       "en-US",
       'welcome = "Welcome to Stirling"\nlabel = "Stirling PDF"',
     );
     expect(data).toEqual({
-      welcome: "Welcome to LightPage PDF",
-      label: "LightPage PDF",
+      welcome: "Welcome to PageWing PDF",
+      label: "PageWing PDF",
     });
   });
 
@@ -55,7 +58,7 @@ other = "Open your document"`,
       company: "Stirling PDF Inc.",
       cloud: "Stirling Cloud",
       repository: "https://github.com/Stirling-Tools/Stirling-PDF",
-      stirling_name: "轻页 PDF",
+      stirling_name: "PageWing PDF",
       other: "Open your document",
     });
     expect(fetch).toHaveBeenCalledWith("/locales/zh-CN/translation.toml");

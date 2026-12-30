@@ -7,33 +7,22 @@ export type BackendStatus = "stopped" | "starting" | "healthy" | "unhealthy";
 
 export class TauriBackendService {
   private static instance: TauriBackendService;
-  private backendStarted = false;
   private backendStatus: BackendStatus = "stopped";
   private backendPort: number | null = null;
-  private healthMonitor: Promise<void> | null = null;
+  private healthRequest: Promise<boolean> | null = null;
   private startPromise: Promise<void> | null = null;
+  private lifecycle = new AbortController();
   private statusListeners = new Set<(status: BackendStatus) => void>();
-  /** True when we own the backend process (startBackend called, not initializeExternalBackend) */
-  private isLocalBackend = false;
   private recoveryTimer: ReturnType<typeof setTimeout> | null = null;
-  private isRecovering = false;
   private restartAttempts = 0;
   private static readonly MAX_RESTART_ATTEMPTS = 3;
-  /** Failed health checks before the first-ever success are "starting", not "unhealthy" -
-   * a slow first boot must not trigger the restart/notification loop. */
-  private hasBeenHealthy = false;
-  private startupGraceUntil = 0;
-  private static readonly STARTUP_GRACE_MS = 120_000;
+  private static readonly STARTUP_TIMEOUT_MS = 120_000;
 
   static getInstance(): TauriBackendService {
     if (!TauriBackendService.instance) {
       TauriBackendService.instance = new TauriBackendService();
     }
     return TauriBackendService.instance;
-  }
-
-  isBackendRunning(): boolean {
-    return this.backendStarted;
   }
 
   getBackendStatus(): BackendStatus {
@@ -70,300 +59,158 @@ export class TauriBackendService {
     this.backendStatus = status;
     this.statusListeners.forEach((listener) => listener(status));
 
-    if (status === "healthy") {
-      // Reset restart counter on successful recovery so future failures get a full retry budget.
-      this.restartAttempts = 0;
-    }
-
-    // Auto-recovery: when our own backend goes unhealthy, try restarting it
-    // before reporting as permanently offline.
-    if (status === "unhealthy" && this.isLocalBackend && !this.isRecovering) {
-      this.scheduleRecovery();
-    }
+    if (status === "healthy") this.restartAttempts = 0;
   }
 
-  private scheduleRecovery() {
-    if (this.recoveryTimer) return;
-    // Give it a 2s grace period — transient failures (e.g. during logout/reload)
-    // should resolve on their own before we attempt a full restart.
-    this.recoveryTimer = setTimeout(() => {
-      this.recoveryTimer = null;
-      if (this.backendStatus !== "unhealthy") return; // Recovered on its own
-      void this.attemptRestart();
-    }, 2000);
-  }
-
-  async attemptRestart(): Promise<void> {
-    if (this.isRecovering) return;
-    if (this.restartAttempts >= TauriBackendService.MAX_RESTART_ATTEMPTS) {
-      console.error(
-        `[TauriBackendService] Backend failed after ${TauriBackendService.MAX_RESTART_ATTEMPTS} restart attempts, giving up.`,
-      );
-      alert({
-        alertType: "error",
-        title: i18n.t(
-          "backendHealth.restart.failedTitle",
-          "Backend failed to restart",
-        ),
-        body: i18n.t(
-          "backendHealth.restart.failedBody",
-          "The local backend could not be recovered. Please restart the app.",
-        ),
-        isPersistentPopup: true,
-      });
-      return;
-    }
-    this.restartAttempts++;
-    console.log(
-      `[TauriBackendService] Backend unhealthy, attempting restart (${this.restartAttempts}/${TauriBackendService.MAX_RESTART_ATTEMPTS})...`,
+  /** Resolves only when the native process has a port and Spring has loaded its dependencies. */
+  startBackend(): Promise<void> {
+    if (this.startPromise) return this.startPromise;
+    if (this.isOnline) return Promise.resolve();
+    if (this.recoveryTimer) clearTimeout(this.recoveryTimer);
+    this.recoveryTimer = null;
+    this.lifecycle.abort();
+    this.lifecycle = new AbortController();
+    const controller = this.lifecycle;
+    this.backendPort = null;
+    this.healthRequest = null;
+    const timeout = setTimeout(
+      () => controller.abort(new Error("Backend startup timed out")),
+      TauriBackendService.STARTUP_TIMEOUT_MS,
     );
-    alert({
-      alertType: "warning",
-      title: i18n.t(
-        "backendHealth.restart.stoppedTitle",
-        "Backend stopped unexpectedly",
-      ),
-      body: i18n.t(
-        "backendHealth.restart.attempting",
-        "Attempting to restart... ({{attempt}}/{{max}})",
-        {
-          attempt: this.restartAttempts,
-          max: TauriBackendService.MAX_RESTART_ATTEMPTS,
-        },
-      ),
-      durationMs: 5000,
+    const aborted = new Promise<never>((_, reject) => {
+      controller.signal.addEventListener(
+        "abort",
+        () => reject(controller.signal.reason),
+        { once: true },
+      );
     });
-    this.isRecovering = true;
-    // Reset started flag so startBackend() will run again
-    this.backendStarted = false;
-    this.startPromise = null;
-    // Fresh grace window: the restarted backend needs boot time before failed
-    // health checks may count as unhealthy again.
-    this.hasBeenHealthy = false;
-    this.setStatus("starting");
-    try {
-      await this.startBackend();
-      // startBackend resolves once the port is known, not once Spring is up -
-      // only declare success after a real health check passes.
-      const healthy = await this.waitUntilHealthy(60_000);
-      if (!healthy) {
-        throw new Error("Backend did not become healthy after restart");
-      }
-      this.restartAttempts = 0; // Reset on successful restart
-      this.isRecovering = false;
-      console.log("[TauriBackendService] Backend restarted successfully.");
-      alert({
-        alertType: "success",
-        title: i18n.t(
-          "backendHealth.restart.successTitle",
-          "Backend restarted",
-        ),
-        body: i18n.t(
-          "backendHealth.restart.successBody",
-          "The local backend is back online.",
-        ),
-        durationMs: 4000,
-      });
-    } catch (err) {
-      console.error("[TauriBackendService] Restart failed:", err);
-      // Set isRecovering = false BEFORE setStatus to prevent re-triggering scheduleRecovery
-      // if the max attempts check above doesn't catch it next time.
-      this.isRecovering = false;
-      if (this.restartAttempts < TauriBackendService.MAX_RESTART_ATTEMPTS) {
-        this.setStatus("unhealthy"); // Will trigger another scheduleRecovery
-      } else {
-        // Don't call setStatus('unhealthy') — the status is already unhealthy and calling it
-        // again would bypass the dedup check and re-trigger scheduleRecovery.
-        console.error(
-          "[TauriBackendService] Max restart attempts reached, backend is permanently unhealthy.",
-        );
-      }
-    }
-  }
-
-  /**
-   * Initialize health monitoring for an external server (server mode)
-   * Does not start bundled backend, but enables health checks.
-   * Also discovers the local bundled backend port so it can be used as a fallback
-   * when the self-hosted server is offline.
-   */
-  async initializeExternalBackend(): Promise<void> {
-    if (this.backendStarted) {
-      return;
-    }
-
-    this.backendStarted = true; // Mark as active for health checks
-    this.startupGraceUntil = Date.now() + TauriBackendService.STARTUP_GRACE_MS;
-    this.setStatus("starting");
-    this.beginHealthMonitoring();
-
-    // Discover the local bundled backend port in the background.
-    // The Rust side always starts the local backend, so we can poll for its port
-    // even in self-hosted mode. This allows local fallback when the server is offline.
-    void this.waitForPort();
-  }
-
-  async startBackend(backendUrl?: string): Promise<void> {
-    if (this.backendStarted) {
-      return;
-    }
-
-    this.isLocalBackend = true; // We own this backend process
-
-    if (this.startPromise) {
-      return this.startPromise;
-    }
-
-    this.startupGraceUntil = Date.now() + TauriBackendService.STARTUP_GRACE_MS;
-    this.setStatus("starting");
-
-    this.startPromise = invoke("start_backend", { backendUrl })
-      .then(async () => {
-        this.backendStarted = true;
-        this.setStatus("starting");
-
-        // Poll for the dynamically assigned port
-        await this.waitForPort();
-        this.beginHealthMonitoring();
-      })
+    const pending = Promise.race([this.launch(controller.signal), aborted])
       .catch((error) => {
-        this.setStatus("unhealthy");
-        console.error("[TauriBackendService] Failed to start backend:", error);
+        if (this.lifecycle === controller) {
+          this.backendPort = null;
+          this.setStatus("unhealthy");
+        }
         throw error;
       })
       .finally(() => {
-        this.startPromise = null;
+        clearTimeout(timeout);
+        if (this.startPromise === pending) this.startPromise = null;
       });
-
-    return this.startPromise;
+    this.startPromise = pending;
+    this.setStatus("starting");
+    return pending;
   }
 
-  private async waitForPort(): Promise<void> {
-    while (true) {
-      try {
-        const port = await invoke<number | null>("get_backend_port");
-        if (port) {
-          this.backendPort = port;
-          // Notify status listeners so hooks reading getBackendUrl() re-evaluate
-          this.statusListeners.forEach((listener) =>
-            listener(this.backendStatus),
-          );
-          return;
-        }
-      } catch (error) {
-        console.error("Failed to get backend port:", error);
-      }
-      await new Promise((resolve) => setTimeout(resolve, 500));
-    }
-  }
-
-  private beginHealthMonitoring() {
-    if (this.healthMonitor) {
-      return;
-    }
-    this.healthMonitor = this.waitForHealthy()
-      .catch((error) => {
-        console.error("Backend failed to become healthy:", error);
-      })
-      .finally(() => {
-        this.healthMonitor = null;
-      });
-  }
-
-  /** Always checks the local bundled backend at 127.0.0.1:{port}. */
-  async checkBackendHealth(): Promise<boolean> {
-    if (!this.backendStarted) {
-      console.debug("[TauriBackendService] Health check: backend not started");
-      this.setStatus("stopped");
-      return false;
-    }
-    if (!this.backendPort) {
-      console.debug(
-        "[TauriBackendService] Health check: backend port not available",
-      );
-      return false;
-    }
-
-    const configUrl = `http://127.0.0.1:${this.backendPort}/api/v1/config/app-config`;
-    console.debug(
-      `[TauriBackendService] Checking local backend health at: ${configUrl}`,
-    );
-
-    try {
-      const response = await fetch(configUrl, {
-        method: "GET",
-        connectTimeout: 5000,
-      });
-
-      if (!response.ok) {
-        console.warn(
-          `[TauriBackendService] Health check failed: ${response.status}`,
-        );
-        this.setStatus(this.isInStartupGrace() ? "starting" : "unhealthy");
-        return false;
-      }
-
-      const data = await response.json();
-      const dependenciesReady = data.dependenciesReady === true;
-      console.debug(
-        `[TauriBackendService] dependenciesReady=${dependenciesReady}`,
-      );
-
-      if (dependenciesReady) {
-        this.hasBeenHealthy = true;
-      }
-      this.setStatus(dependenciesReady ? "healthy" : "starting");
-      return dependenciesReady;
-    } catch (error) {
-      console.error("[TauriBackendService] Health check error:", error);
-      this.setStatus(this.isInStartupGrace() ? "starting" : "unhealthy");
-      return false;
-    }
-  }
-
-  private isInStartupGrace(): boolean {
-    return !this.hasBeenHealthy && Date.now() < this.startupGraceUntil;
-  }
-
-  private async waitForHealthy(): Promise<void> {
-    while (true) {
-      const isHealthy = await this.checkBackendHealth();
-      if (isHealthy) {
+  private async launch(signal: AbortSignal) {
+    await invoke("start_backend");
+    while (!signal.aborted) {
+      const port = await invoke<number | null>("get_backend_port");
+      signal.throwIfAborted();
+      if (port && (await this.ready(port, signal))) {
+        signal.throwIfAborted();
+        this.backendPort = port;
+        this.setStatus("healthy");
         return;
       }
-      await new Promise((resolve) => setTimeout(resolve, 1000));
+      await new Promise((resolve) => setTimeout(resolve, port ? 500 : 250));
+    }
+    signal.throwIfAborted();
+  }
+
+  private async ready(port: number, signal: AbortSignal): Promise<boolean> {
+    // Native fetch keeps abort handlers on its signal after the response.
+    // Detach the per-probe signal so a long session can release old responses.
+    const probe = new AbortController();
+    const cancel = () => probe.abort();
+    signal.addEventListener("abort", cancel, { once: true });
+    const timeout = setTimeout(cancel, 5000);
+    try {
+      const response = await fetch(
+        `http://127.0.0.1:${port}/api/v1/config/app-config`,
+        {
+          method: "GET",
+          connectTimeout: 5000,
+          signal: probe.signal,
+        },
+      );
+      return response.ok && (await response.json()).dependenciesReady === true;
+    } catch {
+      signal.throwIfAborted();
+      return false;
+    } finally {
+      clearTimeout(timeout);
+      signal.removeEventListener("abort", cancel);
     }
   }
 
-  private async waitUntilHealthy(timeoutMs: number): Promise<boolean> {
-    const deadline = Date.now() + timeoutMs;
-    while (Date.now() < deadline) {
-      if (await this.checkBackendHealth()) {
-        return true;
-      }
-      await new Promise((resolve) => setTimeout(resolve, 1000));
-    }
-    return false;
+  /** Background checks are passive. Only an operation can start an idle backend. */
+  checkBackendHealth(): Promise<boolean> {
+    if (this.startPromise)
+      return this.startPromise.then(
+        () => true,
+        () => false,
+      );
+    if (!this.backendPort) return Promise.resolve(false);
+    if (this.healthRequest) return this.healthRequest;
+    const { signal } = this.lifecycle;
+    const request = this.ready(this.backendPort, signal)
+      .then((healthy) => {
+        if (signal.aborted) return false;
+        this.setStatus(healthy ? "healthy" : "unhealthy");
+        if (!healthy) this.scheduleRecovery();
+        return healthy;
+      })
+      .catch(() => false)
+      .finally(() => {
+        if (this.healthRequest === request) this.healthRequest = null;
+      });
+    this.healthRequest = request;
+    return request;
   }
 
-  /**
-   * Reset backend state (used when switching from external to local backend)
-   */
-  reset(): void {
-    this.backendStarted = false;
-    this.backendPort = null;
-    this.isLocalBackend = false;
-    this.isRecovering = false;
-    this.restartAttempts = 0;
-    this.hasBeenHealthy = false;
-    this.startupGraceUntil = 0;
-    if (this.recoveryTimer) {
-      clearTimeout(this.recoveryTimer);
+  private scheduleRecovery() {
+    if (
+      this.recoveryTimer ||
+      this.restartAttempts >= TauriBackendService.MAX_RESTART_ATTEMPTS
+    )
+      return;
+    const { signal } = this.lifecycle;
+    this.recoveryTimer = setTimeout(() => {
       this.recoveryTimer = null;
-    }
-    this.setStatus("stopped");
-    this.healthMonitor = null;
+      if (signal.aborted || this.backendStatus !== "unhealthy") return;
+      this.restartAttempts++;
+      const pending = this.startBackend();
+      const attempt = this.lifecycle;
+      void pending.catch(() => {
+        if (this.lifecycle !== attempt) return;
+        if (this.restartAttempts < TauriBackendService.MAX_RESTART_ATTEMPTS) {
+          this.scheduleRecovery();
+          return;
+        }
+        alert({
+          alertType: "error",
+          title: i18n.t(
+            "backendHealth.restart.failedTitle",
+            "Backend failed to restart",
+          ),
+          body: i18n.t("backendHealth.offline", "Backend Offline"),
+          isPersistentPopup: true,
+        });
+      });
+    }, 2000);
+  }
+
+  /** Invalidate stale replies when a window switches connection mode. */
+  reset(): void {
+    this.lifecycle.abort();
+    this.lifecycle = new AbortController();
+    if (this.recoveryTimer) clearTimeout(this.recoveryTimer);
+    this.recoveryTimer = null;
+    this.restartAttempts = 0;
     this.startPromise = null;
+    this.healthRequest = null;
+    this.backendPort = null;
+    this.setStatus("stopped");
   }
 }
 

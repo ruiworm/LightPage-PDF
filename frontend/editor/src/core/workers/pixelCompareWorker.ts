@@ -392,8 +392,12 @@ self.addEventListener(
 
     try {
       // Resolve pdfjs CMap/standard-font URLs against the worker's origin + subpath.
+      const directory =
+        import.meta.env.MODE === "desktop" && import.meta.env.PROD
+          ? "vendor/redaction-pdf"
+          : "pdfjs";
       const assetsBase = new URL(
-        `${import.meta.env.BASE_URL}pdfjs/`,
+        `${import.meta.env.BASE_URL}${directory}/`,
         self.location.origin,
       ).toString();
       const loaderOpts = (data: ArrayBuffer) =>

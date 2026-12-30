@@ -61,9 +61,9 @@ const OperationButton = ({
   "data-tour": dataTour,
 }: OperationButtonProps) => {
   const { t } = useTranslation();
-  const { isOnline, message: backendMessage } = useBackendHealth();
+  const { isOnline, canStart, message: backendMessage } = useBackendHealth();
   const { onEndpointUnavailableClick } = useToolActions();
-  const blockedByBackend = !isOnline;
+  const blockedByBackend = !isOnline && !canStart;
 
   const effectiveDisabled =
     disabled || (disabledReason !== null && disabledReason !== undefined);

@@ -10,14 +10,15 @@ import { useAppConfig } from "@app/contexts/AppConfigContext";
 export function DesktopConfigSync() {
   const { status } = useBackendHealth();
   const { refetch } = useAppConfig();
-  const previousStatus = useRef(status);
+  const ready = status === "healthy";
+  const previousReady = useRef(false);
 
   useEffect(() => {
-    if (status === "healthy" && previousStatus.current !== "healthy") {
+    if (ready && !previousReady.current) {
       refetch();
     }
-    previousStatus.current = status;
-  }, [status, refetch]);
+    previousReady.current = ready;
+  }, [ready, refetch]);
 
   return null;
 }

@@ -5,12 +5,14 @@ import { Button } from "@app/ui/Button";
 
 export default function FileRedactionRestore({
   disabled = false,
+  localFiles,
 }: {
   disabled?: boolean;
+  localFiles?: File[];
 }) {
   const { t } = useTranslation();
   const [recovery, setRecovery] = useState<File | null>(null);
-  const [files, setFiles] = useState<File[]>([]);
+  const [files, setFiles] = useState<File[]>(localFiles ?? []);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [result, setResult] = useState<{ url: string; name: string } | null>(
@@ -31,15 +33,22 @@ export default function FileRedactionRestore({
   );
 
   const restore = async () => {
-    if (!recovery || !files.length || busy || disabled) return;
+    if ((!localFiles && !recovery) || !files.length || busy || disabled) return;
     const version = ++generation.current;
     setBusy(true);
     setError("");
     setResult(null);
     try {
-      const { restoreAliasFiles } =
-        await import("@app/services/fileRedaction/recovery");
-      const restored = await restoreAliasFiles(recovery, files);
+      const restored: File[] = [];
+      if (localFiles) {
+        const { restoreLocal } =
+          await import("@app/services/fileRedaction/recoveryVault");
+        for (const file of files) restored.push(await restoreLocal(file));
+      } else if (recovery) {
+        const { restoreAliasFiles } =
+          await import("@app/services/fileRedaction/recovery");
+        restored.push(...(await restoreAliasFiles(recovery, files)));
+      } else return;
       let output: Blob = restored[0];
       let name = restored[0].name;
       if (restored.length > 1) {
@@ -59,33 +68,47 @@ export default function FileRedactionRestore({
     } catch (failure) {
       if (generation.current === version)
         setError(
-          failure instanceof Error && failure.message === "RECOVERY_MISMATCH"
-            ? t("fileRedaction.restore.mismatch")
-            : t("fileRedaction.restore.invalid"),
+          localFiles
+            ? failure instanceof Error &&
+              failure.message === "RECOVERY_AMBIGUOUS"
+              ? t("fileRedaction.vault.ambiguous")
+              : failure instanceof Error &&
+                  failure.message === "BLACKOUT_CONFLICT"
+                ? t("fileRedaction.blackout.conflict")
+                : t("fileRedaction.vault.missing")
+            : failure instanceof Error &&
+                failure.message === "RECOVERY_MISMATCH"
+              ? t("fileRedaction.restore.mismatch")
+              : t("fileRedaction.restore.invalid"),
         );
     } finally {
       if (generation.current === version) setBusy(false);
     }
   };
 
-  return (
-    <details className="file-redaction-restore">
-      <summary>{t("fileRedaction.restore.title")}</summary>
-      <p className="file-redaction-note">
-        {t("fileRedaction.restore.instructions")}
-      </p>
-      <FileInput
-        label={t("fileRedaction.restore.recoveryFile")}
-        accept=".lp-restore"
-        value={recovery}
-        onChange={(file) => {
-          setRecovery(file);
-          setResult(null);
-          setError("");
-        }}
-        disabled={busy || disabled}
-        clearable
-      />
+  const content = (
+    <>
+      {localFiles ? (
+        <p className="file-redaction-note">{t("fileRedaction.vault.auto")}</p>
+      ) : (
+        <>
+          <p className="file-redaction-note">
+            {t("fileRedaction.restore.instructions")}
+          </p>
+          <FileInput
+            label={t("fileRedaction.restore.recoveryFile")}
+            accept=".lp-restore"
+            value={recovery}
+            onChange={(file) => {
+              setRecovery(file);
+              setResult(null);
+              setError("");
+            }}
+            disabled={busy || disabled}
+            clearable
+          />
+        </>
+      )}
       <FileInput
         label={t("fileRedaction.restore.redactedFiles")}
         accept=".pdf,.docx,.xlsx,.csv,.png"
@@ -103,7 +126,7 @@ export default function FileRedactionRestore({
         variant="secondary"
         onClick={() => void restore()}
         loading={busy}
-        disabled={disabled || !recovery || !files.length}
+        disabled={disabled || (!localFiles && !recovery) || !files.length}
       >
         {t("fileRedaction.restore.run")}
       </Button>
@@ -119,6 +142,14 @@ export default function FileRedactionRestore({
           </a>
         </p>
       )}
+    </>
+  );
+  return localFiles ? (
+    <div className="file-redaction-folder">{content}</div>
+  ) : (
+    <details className="file-redaction-restore">
+      <summary>{t("fileRedaction.restore.title")}</summary>
+      {content}
     </details>
   );
 }

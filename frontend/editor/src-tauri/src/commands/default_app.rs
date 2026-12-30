@@ -1,8 +1,8 @@
 use crate::utils::add_log;
 
-/// Check if Stirling PDF is the default PDF handler
+/// Check if PageWing PDF is the default PDF handler
 #[tauri::command]
-pub fn is_default_pdf_handler() -> Result<bool, String> {
+pub fn is_default_pdf_handler(_app: tauri::AppHandle) -> Result<bool, String> {
     add_log("🔍 Checking if app is default PDF handler".to_string());
 
     #[cfg(target_os = "windows")]
@@ -12,7 +12,7 @@ pub fn is_default_pdf_handler() -> Result<bool, String> {
 
     #[cfg(target_os = "macos")]
     {
-        check_default_macos()
+        check_default_macos(&_app.config().identifier)
     }
 
     #[cfg(target_os = "linux")]
@@ -21,9 +21,9 @@ pub fn is_default_pdf_handler() -> Result<bool, String> {
     }
 }
 
-/// Attempt to set/prompt for Stirling PDF as default PDF handler
+/// Attempt to set/prompt for PageWing PDF as default PDF handler
 #[tauri::command]
-pub fn set_as_default_pdf_handler() -> Result<String, String> {
+pub fn set_as_default_pdf_handler(_app: tauri::AppHandle) -> Result<String, String> {
     add_log("⚙️ Attempting to set as default PDF handler".to_string());
 
     #[cfg(target_os = "windows")]
@@ -33,7 +33,7 @@ pub fn set_as_default_pdf_handler() -> Result<String, String> {
 
     #[cfg(target_os = "macos")]
     {
-        set_default_macos()
+        set_default_macos(&_app.config().identifier)
     }
 
     #[cfg(target_os = "linux")]
@@ -89,9 +89,9 @@ fn check_default_windows() -> Result<bool, String> {
 
             add_log(format!("Windows PDF handler ProgID: {}", default_str));
 
-            // Check if it contains "Stirling" (case-insensitive)
-            // Note: This checks the ProgID registered by the installer
-            let is_default = default_str.to_lowercase().contains("stirling");
+            // Windows can report the executable name or the registered application ID.
+            let prog_id = default_str.to_ascii_lowercase();
+            let is_default = prog_id.contains("pagewing") || prog_id.contains("stirling");
             Ok(is_default)
         })();
 
@@ -129,7 +129,7 @@ fn set_default_windows() -> Result<String, String> {
 // ============================================================================
 
 #[cfg(target_os = "macos")]
-fn check_default_macos() -> Result<bool, String> {
+fn check_default_macos(bundle_id: &str) -> Result<bool, String> {
     use core_foundation::base::TCFType;
     use core_foundation::string::{CFString, CFStringRef};
     use std::os::raw::c_int;
@@ -159,14 +159,12 @@ fn check_default_macos() -> Result<bool, String> {
         let handler_str = handler.to_string();
         add_log(format!("macOS PDF handler: {}", handler_str));
 
-        // Check if it's our bundle identifier
-        let is_default = handler_str == "stirling.pdf.dev";
-        Ok(is_default)
+        Ok(handler_str == bundle_id)
     }
 }
 
 #[cfg(target_os = "macos")]
-fn set_default_macos() -> Result<String, String> {
+fn set_default_macos(bundle_id: &str) -> Result<String, String> {
     use core_foundation::base::TCFType;
     use core_foundation::string::{CFString, CFStringRef};
     use std::os::raw::c_int;
@@ -174,7 +172,7 @@ fn set_default_macos() -> Result<String, String> {
     // LSSetDefaultRoleHandlerForContentType is deprecated and has no public
     // replacement for document UTIs (unlike default browser/mail). It is still
     // the only one-click option. Prefer Finder Get Info → Change All when
-    // switching *away* from Stirling — Open With → Always Open With can trip a
+    // switching *away* from PageWing — Open With → Always Open With can trip a
     // Gatekeeper false positive (LSRiskCategoryHasRedirectedBinding).
     #[link(name = "CoreServices", kind = "framework")]
     extern "C" {
@@ -189,7 +187,7 @@ fn set_default_macos() -> Result<String, String> {
 
     unsafe {
         let pdf_uti = CFString::new("com.adobe.pdf");
-        let our_bundle_id = CFString::new("stirling.pdf.dev");
+        let our_bundle_id = CFString::new(bundle_id);
 
         let status = LSSetDefaultRoleHandlerForContentType(
             pdf_uti.as_concrete_TypeRef(),
@@ -214,13 +212,20 @@ fn set_default_macos() -> Result<String, String> {
 
 /// Installed desktop entry names vary by packaging (template vs binary name).
 #[cfg(target_os = "linux")]
-const LINUX_DESKTOP_CANDIDATES: &[&str] =
-    &["LightPage-PDF.desktop", "lightpage-pdf.desktop", "Stirling-PDF.desktop", "stirling-pdf.desktop"];
+const LINUX_DESKTOP_CANDIDATES: &[&str] = &[
+    "PageWing-PDF.desktop",
+    "pagewing-pdf.desktop",
+    "LightPage-PDF.desktop",
+    "lightpage-pdf.desktop",
+    "Stirling-PDF.desktop",
+    "stirling-pdf.desktop",
+];
 
 #[cfg(target_os = "linux")]
 fn is_stirling_desktop_handler(handler: &str) -> bool {
     let name = handler.trim().to_lowercase();
-    (name.contains("lightpage") || name.contains("stirling")) && name.ends_with(".desktop")
+    name.ends_with(".desktop")
+        && (name.contains("pagewing") || name.contains("lightpage") || name.contains("stirling"))
 }
 
 #[cfg(target_os = "linux")]

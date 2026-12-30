@@ -57,7 +57,7 @@ export const startReportPage = ({
   });
 
   page.drawText(
-    t("validateSignature.report.footer", "Validated via LightPage PDF"),
+    t("validateSignature.report.footer", "Validated via PageWing PDF"),
     {
       x: marginX,
       y: marginY / 2,

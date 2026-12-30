@@ -68,7 +68,7 @@ export function FolderListRow({
       <span role="gridcell">
         {status ??
           (kind === "virtual"
-            ? t("filesPage.folderKind.virtual", "Browser folder")
+            ? t("filesPage.folderKind.virtual", "App folder")
             : kind === "local"
               ? t("filesPage.folderKind.local", "Local folder")
               : t("filesPage.folder", "Folder"))}

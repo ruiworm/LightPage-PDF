@@ -29,7 +29,7 @@ import { PageEditorProvider } from "@app/contexts/PageEditorContext";
 import { BannerProvider } from "@app/contexts/BannerContext";
 import ErrorBoundary from "@app/components/shared/ErrorBoundary";
 import { useAppInitialization } from "@app/hooks/useAppInitialization";
-import { useLogoAssets } from "@app/hooks/useLogoAssets";
+import { brandAssets } from "@app/constants/brandAssets";
 import AppConfigLoader from "@app/components/shared/AppConfigLoader";
 import { RedactionProvider } from "@app/contexts/RedactionContext";
 import { FileRedactionProvider } from "@app/contexts/FileRedactionContext";
@@ -50,7 +50,7 @@ function AppInitializer() {
 }
 
 function BrandingAssetManager() {
-  const { favicon, logo192, manifestHref } = useLogoAssets();
+  const { favicon, logo192, manifestHref } = brandAssets;
 
   useEffect(() => {
     if (typeof document === "undefined") {

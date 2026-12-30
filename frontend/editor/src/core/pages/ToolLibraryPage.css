@@ -134,6 +134,21 @@
   flex-shrink: 0;
 }
 
+@media (prefers-reduced-motion: no-preference) {
+  .tool-library__icon,
+  .tool-library__toggle svg {
+    transition: transform var(--motion-spring);
+  }
+
+  .tool-library__tool:is(:hover, :focus-within) .tool-library__icon {
+    transform: translateY(-2px);
+  }
+
+  .tool-library__toggle:active svg {
+    transform: scale(0.86);
+  }
+}
+
 .tool-library__grid--compact .tool-library__tool {
   padding: 0.75rem 0.875rem;
 }

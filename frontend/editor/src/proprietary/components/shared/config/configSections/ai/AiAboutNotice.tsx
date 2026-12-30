@@ -30,7 +30,7 @@ export function AiAboutNotice({ cloud = false }: { cloud?: boolean }) {
         <Text size="xs">
           {t(
             "admin.settings.ai.general.cloudNote.body",
-            "The reasoning runs on LightPage's infrastructure, billed to the account this server is linked to. There is no container to run and no provider key to hold here. Whatever the AI reads is processed by Stirling Cloud rather than on your own hardware.",
+            "The reasoning runs on PageWing's infrastructure, billed to the account this server is linked to. There is no container to run and no provider key to hold here. Whatever the AI reads is processed by Stirling Cloud rather than on your own hardware.",
           )}
         </Text>
       </Alert>
@@ -48,7 +48,7 @@ export function AiAboutNotice({ cloud = false }: { cloud?: boolean }) {
         <Text size="xs" style={{ flexGrow: 1 }}>
           {t(
             "admin.settings.ai.general.note.intro",
-            "A separate container you run next to LightPage. It does the reasoning; LightPage still does every page operation itself. It needs the same",
+            "A separate container you run next to PageWing. It does the reasoning; PageWing still does every page operation itself. It needs the same",
           )}{" "}
           <Code>STIRLING_ENGINE_SHARED_SECRET</Code>{" "}
           {t(

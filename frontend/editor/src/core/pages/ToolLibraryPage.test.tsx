@@ -292,12 +292,8 @@ it("removes an entry directly from the sidebar without opening a tool and synchr
   fireEvent.click(
     sidebar.getByRole("button", { name: "Remove Rotate pages from sidebar" }),
   );
-  expect(
-    sidebar.queryByRole("button", { name: "Rotate pages", exact: true }),
-  ).toBeNull();
-  expect(
-    sidebar.getByRole("button", { name: "Merge PDF", exact: true }),
-  ).toBeTruthy();
+  expect(sidebar.queryByRole("button", { name: "Rotate pages" })).toBeNull();
+  expect(sidebar.getByRole("button", { name: "Merge PDF" })).toBeTruthy();
   expect(selectTool).not.toHaveBeenCalled();
   expect(preferencesService.getPreference("sidebarToolIds")).toEqual(["merge"]);
   fireEvent.click(screen.getByRole("button", { name: "Library page" }));

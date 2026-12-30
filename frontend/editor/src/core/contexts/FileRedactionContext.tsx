@@ -46,7 +46,7 @@ interface RedactionSession {
   analyse: (
     files: { file: File; id: string }[],
     regions?: { pageIndex: number; rect: RedactionRect }[],
-  ) => Promise<void>;
+  ) => Promise<boolean>;
   cancel: () => void;
   busy: boolean;
   progress: RedactionProgress | null;
@@ -75,6 +75,7 @@ interface RedactionSession {
   exportFiles: (
     ids: string[],
     onExport?: (source: RedactionDocument, output: File) => void,
+    folder?: import("@app/services/fileRedaction/restoreFolder").RestoreFolder,
   ) => Promise<File[]>;
 }
 
@@ -230,7 +231,7 @@ export function FileRedactionProvider({ children }: { children: ReactNode }) {
       files: { file: File; id: string }[],
       regions?: { pageIndex: number; rect: RedactionRect }[],
     ) => {
-      if (job.current || !files.length) return;
+      if (job.current || !files.length) return false;
       const controller = new AbortController();
       job.current = controller;
       const version = ++generation.current;
@@ -297,8 +298,9 @@ export function FileRedactionProvider({ children }: { children: ReactNode }) {
         if (generation.current !== version || controller.signal.aborted) {
           for (const document of created)
             await disposeRedactionDocument(document);
-          return;
+          return false;
         }
+        if (!created.length) return false;
         for (const old of documentsRef.current)
           await disposeRedactionDocument(old);
         setDocuments(created);
@@ -321,9 +323,11 @@ export function FileRedactionProvider({ children }: { children: ReactNode }) {
         );
         setHistory([]);
         setFuture([]);
+        return true;
       } catch {
         if (generation.current === version && !controller.signal.aborted)
           setErrors([{ file: files[0].file.name, code: "READ_FAILED" }]);
+        return false;
       } finally {
         try {
           await disposeOcr?.();
@@ -372,6 +376,7 @@ export function FileRedactionProvider({ children }: { children: ReactNode }) {
     async (
       ids: string[],
       onExport?: (source: RedactionDocument, output: File) => void,
+      folder?: import("@app/services/fileRedaction/restoreFolder").RestoreFolder,
     ): Promise<File[]> => {
       if (job.current) return [];
       const controller = new AbortController();
@@ -397,6 +402,7 @@ export function FileRedactionProvider({ children }: { children: ReactNode }) {
               (value) => {
                 if (generation.current === version) setProgress(value);
               },
+              folder,
             );
             output.push(file);
             onExport?.(document, file);

@@ -1,0 +1,12 @@
+{
+  "productName": "PageWing PDF Lite",
+  "identifier": "stirling.pdf.lite",
+  "build": {
+    "frontendDist": "../dist-lite",
+    "beforeBuildCommand": "VITE_LIGHTPAGE_LITE=true npx vite build --mode desktop --outDir dist-lite && node scripts/check-desktop-assets.mjs dist-lite"
+  },
+  "bundle": {
+    "createUpdaterArtifacts": false
+  },
+  "plugins": { "updater": { "endpoints": [] } }
+}

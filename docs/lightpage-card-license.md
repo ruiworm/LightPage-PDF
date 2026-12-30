@@ -1,4 +1,4 @@
-# 轻页 PDF 卡密授权
+# PageWing PDF 卡密授权
 
 客户端按当前项目的 React / TypeScript 与 Tauri / Rust 结构实现。卡密授权只启用在 Tauri 桌面运行环境；浏览器开发和网页版不会尝试获取硬件标识或调用原生授权命令。
 
@@ -51,7 +51,7 @@
 }
 ```
 
-服务器必须在验证卡密的产品归属后，把 `software_id` 放入签名 payload。客户端不接受缺少产品标识、其他产品、其他设备或其他卡密的授权。不修改小说软件的缓存，也不接受它的旧授权作为轻页授权。
+服务器必须在验证卡密的产品归属后，把 `software_id` 放入签名 payload。客户端不接受缺少产品标识、其他产品、其他设备或其他卡密的授权。不修改小说软件的缓存，也不接受它的旧授权作为 PageWing 授权。
 
 签名使用提供的 SPKI 公钥，验证 payload 字符串的原始 UTF-8 字节。不可先解析再序列化后验签。支持 DER 与 IEEE P1363 两种 ECDSA 签名编码。仅有 `success: true` 或未签名的 `expires_at` 无法激活；联网响应还必须包含与本次 UUID 完全一致的 nonce。
 
@@ -89,4 +89,4 @@ Windows 优先读取主板/系统 UUID，过滤全零、全 F 和 OEM 占位值�
 
 开发诊断入口为 `src-tauri/examples/card_license_probe.rs`，复用实际授权实现，从标准输入读取卡密，不输出卡密或机器码。`--offline` 模式只读取本机缓存，不请求网络。该入口使用 Windows 的应用数据目录，不能用于其他平台。缺少打包用 JAR 的开发机器可通过临时 `TAURI_CONFIG` 排除 bundle resources 编译测试；这不代表完成了安装包打包。
 
-原小说客户端实现参考自用户仓库 `ruiworm/Tomato-Novel-Downloader`，提交 `0fc72bcc29f3da368b5903b52f9498a83a27ee6d`。轻页实现没有复制小说业务、用户数据、私钥或原软件的授权缓存。
+原小说客户端实现参考自用户仓库 `ruiworm/Tomato-Novel-Downloader`，提交 `0fc72bcc29f3da368b5903b52f9498a83a27ee6d`。PageWing 实现没有复制小说业务、用户数据、私钥或原软件的授权缓存。

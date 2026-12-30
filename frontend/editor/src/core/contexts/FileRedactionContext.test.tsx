@@ -63,6 +63,24 @@ beforeEach(() => {
 });
 
 describe("file redaction review session", () => {
+  it("keeps the previous review when a new scan fails", async () => {
+    const { result } = renderHook(useFileRedaction, {
+      wrapper: FileRedactionProvider,
+    });
+    await act(async () => {
+      await result.current.analyse([{ file, id: "doc" }]);
+    });
+    const previousHits = result.current.hits;
+    mocks.analyse.mockRejectedValueOnce(new Error("READ_FAILED"));
+    await act(async () => {
+      expect(await result.current.analyse([{ file, id: "doc" }])).toBe(false);
+    });
+    expect(result.current.documents).toEqual([doc]);
+    expect(result.current.hits).toEqual(previousHits);
+    expect(result.current.errors).toEqual([
+      { file: file.name, code: "READ_FAILED" },
+    ]);
+  });
   it("pairs recovery data only with documents whose exports succeeded", async () => {
     const other = { ...doc, id: "second", file: new File([], "second.pdf") };
     const output = new File(["redacted"], "second_redacted.pdf");
@@ -186,7 +204,7 @@ describe("file redaction review session", () => {
     const { result, rerender } = renderHook(useFileRedaction, {
       wrapper: FileRedactionProvider,
     });
-    let pending!: Promise<void>;
+    let pending!: Promise<boolean>;
     await act(async () => {
       pending = result.current.analyse([{ file, id: "doc" }]);
     });

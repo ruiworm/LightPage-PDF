@@ -2,6 +2,7 @@ name: Windows test package
 
 on:
   workflow_dispatch:
+  workflow_call:
 
 permissions:
   contents: read
@@ -54,7 +55,6 @@ jobs:
           cache-on-failure: true
           workspaces: |
             frontend/editor/src-tauri
-            frontend/editor/src-tauri/provisioner
             frontend/editor/src-tauri/thumbnail-handler
 
       - name: Set up Task
@@ -72,6 +72,10 @@ jobs:
       - name: Check desktop types
         run: task frontend:typecheck:desktop
 
+      - name: Run core and desktop regression tests
+        working-directory: frontend/editor
+        run: npx vitest run --project core --project desktop --minWorkers=1 --maxWorkers=3
+
       - name: Test native host
         working-directory: frontend/editor/src-tauri
         run: cargo test --locked --lib
@@ -83,7 +87,7 @@ jobs:
       - name: Verify desktop asset layout
         run: |
           node scripts/check-desktop-assets.mjs
-          if (-not (Test-Path -LiteralPath 'frontend/editor/src-tauri/target/release/LightPage-PDF.exe')) { throw 'Expected the branded application executable' }
+          if (-not (Test-Path -LiteralPath 'frontend/editor/src-tauri/target/release/PageWing-PDF.exe')) { throw 'Expected the branded application executable' }
           if (Get-ChildItem -LiteralPath frontend/editor/src-tauri/libs -Filter 'stirling-pdf-*.jar' -File) { throw 'Legacy backend filename must not be packaged' }
           foreach ($directory in @('include', 'lib')) {
             if (Test-Path -LiteralPath "frontend/editor/src-tauri/runtime/tools/poppler/Library/$directory") { throw "Poppler SDK directory is bundled: $directory" }
@@ -107,7 +111,7 @@ jobs:
       - name: Upload Windows EXE installer
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
-          name: LightPage-PDF-Windows-EXE-${{ github.run_number }}
+          name: PageWing-PDF-Windows-EXE-${{ github.run_number }}
           path: |
             frontend/editor/src-tauri/target/release/bundle/nsis/*.exe
             frontend/editor/src-tauri/target/release/bundle/SHA256SUMS.txt
@@ -119,7 +123,7 @@ jobs:
         if: ${{ hashFiles('frontend/editor/src-tauri/target/release/bundle/msi/*.msi') != '' }}
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
-          name: LightPage-PDF-Windows-MSI-${{ github.run_number }}
+          name: PageWing-PDF-Windows-MSI-${{ github.run_number }}
           path: |
             frontend/editor/src-tauri/target/release/bundle/msi/*.msi
             frontend/editor/src-tauri/target/release/bundle/SHA256SUMS.txt

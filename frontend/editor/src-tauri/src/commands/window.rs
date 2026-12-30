@@ -27,11 +27,11 @@ fn queue_file_ids(label: &str, ids: Vec<String>) {
     map.entry(label.to_string()).or_default().extend(ids);
 }
 
-// macOS traffic-light inset, vertically centred in the frontend title-bar strip.
-// Must track the strip height in TitleBarStrip.module.css (--titlebar-h); kept in
-// Rust, not tauri.conf.json, so the value lives with the window builders.
+// Wry grows the native title bar from the bottom of the buttons. On macOS
+// the 14 pt buttons sit 9 pt above that edge. Centre them in the 46 pt
+// navigation row (--app-nav-h in AppFrame.css).
 #[cfg(target_os = "macos")]
-const TRAFFIC_LIGHT_INSET: (f64, f64) = (13.0, 18.0);
+const TRAFFIC_LIGHT_INSET: (f64, f64) = (13.0, (46.0 - 14.0) / 2.0 + 9.0);
 
 // The main window, built here rather than declared in tauri.conf.json so its
 // chrome (decorations, the macOS overlay title bar, the traffic-light inset)
@@ -39,7 +39,7 @@ const TRAFFIC_LIGHT_INSET: (f64, f64) = (13.0, 18.0);
 // OS drag-drop is disabled; the frontend handles file drops itself.
 pub fn build_main_window(app: &AppHandle) -> Result<WebviewWindow, String> {
     let builder = WebviewWindowBuilder::new(app, MAIN_WINDOW_LABEL, WebviewUrl::App("/".into()))
-        .title("LightPage PDF")
+        .title("PageWing PDF")
         .inner_size(1280.0, 800.0)
         // Below this width the file manager collapses to its mobile layout, so
         // keep the window above the breakpoint (matches the spawned windows).
@@ -69,7 +69,7 @@ pub fn build_main_window(app: &AppHandle) -> Result<WebviewWindow, String> {
 // so all spawn paths funnel through here.
 fn build_window(app: &AppHandle, label: &str, url: &str) -> Result<WebviewWindow, String> {
     let builder = WebviewWindowBuilder::new(app, label, WebviewUrl::App(url.into()))
-        .title("LightPage PDF")
+        .title("PageWing PDF")
         .inner_size(1280.0, 800.0)
         // Below this width the file manager collapses to its mobile layout,
         // so keep new windows above the breakpoint.

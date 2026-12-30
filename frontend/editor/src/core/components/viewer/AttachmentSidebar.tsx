@@ -663,12 +663,9 @@ export const AttachmentSidebar = ({
                     className="attachment-item__download-icon"
                     aria-label={t(
                       "viewer.portfolio.import",
-                      "Import into LightPage",
+                      "Import into PageWing",
                     )}
-                    title={t(
-                      "viewer.portfolio.import",
-                      "Import into LightPage",
-                    )}
+                    title={t("viewer.portfolio.import", "Import into PageWing")}
                     onClick={(event) => {
                       event.stopPropagation();
                       void importMember(attachment);

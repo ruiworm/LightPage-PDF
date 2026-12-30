@@ -1,3 +1,4 @@
+import { isTauri } from "@tauri-apps/api/core";
 import { useState, useEffect, useRef, useCallback } from "react";
 import { fileOpenService } from "@app/services/fileOpenService";
 import { getCurrentWebviewWindow } from "@tauri-apps/api/webviewWindow";
@@ -26,6 +27,10 @@ export function useOpenedFile() {
   }, []);
 
   useEffect(() => {
+    if (!isTauri()) {
+      setLoading(false);
+      return;
+    }
     let disposed = false;
     const readFilesFromStorage = async () => {
       // StrictMode replays setup before this resumes; a discarded setup must not drain the queue.

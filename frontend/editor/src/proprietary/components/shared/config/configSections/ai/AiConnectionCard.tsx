@@ -385,7 +385,7 @@ export function AiConnectionCard({
               >
                 {t(
                   "admin.settings.ai.general.mode.cloud.linkCta",
-                  "Connect this server to a LightPage account",
+                  "Connect this server to a PageWing account",
                 )}{" "}
                 &rsaquo;
               </Anchor>
@@ -393,7 +393,7 @@ export function AiConnectionCard({
               <Text size="sm" c="dimmed">
                 {t(
                   "admin.settings.ai.general.mode.cloud.ownerOnly",
-                  "Only the organization owner can link this server to a LightPage account.",
+                  "Only the organization owner can link this server to a PageWing account.",
                 )}
               </Text>
             ) : null

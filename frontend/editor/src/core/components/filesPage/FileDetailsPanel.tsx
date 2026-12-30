@@ -258,7 +258,7 @@ export function FileDetailsPanel({
                       ? selectedFolder.name
                       : !single.folderId && getFileOrigin(single) === "local"
                         ? t("filesPage.recentFiles", "Recents")
-                        : t("filesPage.allFiles", "LightPage library")
+                        : t("filesPage.allFiles", "PageWing library")
                   }
                 />
               </div>

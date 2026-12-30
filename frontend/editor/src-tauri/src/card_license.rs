@@ -127,7 +127,7 @@ fn validate_binding(
     nonce: Option<&str>,
 ) -> Result<(), String> {
     if payload.software_id != SOFTWARE_ID {
-        return Err("该卡密不属于轻页 PDF".into());
+        return Err("该卡密不属于 PageWing PDF".into());
     }
     if payload.machine_id != machine_id {
         return Err("该授权不属于当前设备，请使用本机卡密".into());

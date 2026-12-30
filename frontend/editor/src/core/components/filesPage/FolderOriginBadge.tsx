@@ -10,7 +10,7 @@ export function FolderOriginBadge({ folder }: { folder: FolderRecord }) {
     kind === "virtual"
       ? t(
           "filesPage.folderOrigin.virtualHint",
-          "A folder that lives only in this browser",
+          "Only visible in PageWing on this device.",
         )
       : kind === "local"
         ? t(
@@ -19,7 +19,7 @@ export function FolderOriginBadge({ folder }: { folder: FolderRecord }) {
           )
         : t(
             "filesPage.folderOrigin.serverHint",
-            "A folder stored on the LightPage server",
+            "A folder stored on the PageWing server",
           );
   return (
     <FileOriginBadge

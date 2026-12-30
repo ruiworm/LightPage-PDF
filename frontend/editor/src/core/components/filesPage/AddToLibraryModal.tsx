@@ -22,7 +22,7 @@ export function AddToLibraryModal({
     const ids = files.map((file) => file.id);
     onClose();
     const progress = alert({
-      title: t("filesPage.addingToLibrary", "Adding to LightPage library…"),
+      title: t("filesPage.addingToLibrary", "Adding to PageWing library…"),
       isPersistentPopup: true,
       expandable: false,
     });
@@ -30,7 +30,7 @@ export function AddToLibraryModal({
       await moveFilesTo(ids, folderId, { uploadToRoot: true });
       alert({
         alertType: "success",
-        title: t("filesPage.addedToLibrary", "Added to LightPage library"),
+        title: t("filesPage.addedToLibrary", "Added to PageWing library"),
         expandable: false,
       });
     } catch (cause) {

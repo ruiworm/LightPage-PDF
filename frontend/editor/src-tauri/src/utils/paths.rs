@@ -16,16 +16,3 @@ pub fn app_data_dir() -> PathBuf {
         PathBuf::from(home).join(".config").join("Stirling-PDF")
     }
 }
-
-pub fn system_provisioning_dir() -> Option<PathBuf> {
-    if cfg!(target_os = "windows") {
-        let program_data = std::env::var("PROGRAMDATA").ok()?;
-        Some(PathBuf::from(program_data).join("Stirling-PDF"))
-    } else if cfg!(target_os = "macos") {
-        Some(PathBuf::from("/Library").join("Application Support").join("Stirling-PDF"))
-    } else if cfg!(target_os = "linux") {
-        Some(PathBuf::from("/etc").join("stirling-pdf"))
-    } else {
-        None
-    }
-}

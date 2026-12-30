@@ -1,0 +1,63 @@
+name: Desktop release
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  version:
+    if: >-
+      github.ref == 'refs/heads/main' && (github.event_name == 'workflow_dispatch' || startsWith(github.event.head_commit.message, 'release: PageWing PDF v'))
+    runs-on: ubuntu-latest
+    outputs:
+      tag: ${{ steps.version.outputs.tag }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+      - id: version
+        run: |
+          tag="v$(jq -er .version frontend/editor/src-tauri/tauri.conf.json)"
+          [[ "$tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          if [[ "$GITHUB_EVENT_NAME" == push ]]; then
+            [[ "$(git log -1 --format=%s)" == "release: PageWing PDF $tag" ]]
+          fi
+          test -s "docs/releases/$tag.md"
+          if git ls-remote --exit-code origin "refs/tags/$tag"; then
+            echo "::error::Tag $tag already exists"
+            exit 1
+          fi
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+
+  windows:
+    needs: version
+    uses: ./.github/workflows/windows-test-build.yml
+  macos:
+    needs: version
+    uses: ./.github/workflows/macos-test-build.yml
+
+  publish:
+    needs: [version, windows, macos]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      TAG: ${{ needs.version.outputs.tag }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131
+        with:
+          pattern: PageWing-PDF-*-{DMG,EXE,MSI}-*
+          path: installers
+      - name: Verify installers against build checksums
+        run: python3 scripts/collect-desktop-release.py installers release "$TAG"
+      - name: Publish verified installers
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$TAG" --target "$GITHUB_SHA" --title "PageWing PDF ${TAG#v}" \
+            --notes-file "docs/releases/$TAG.md" --latest release/*

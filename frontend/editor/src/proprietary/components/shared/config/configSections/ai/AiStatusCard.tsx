@@ -240,7 +240,7 @@ export function AiStatusCard({ settings }: AiStatusCardProps) {
               <Fact
                 label={t(
                   "admin.settings.ai.status.cloud.hostLabel",
-                  "LightPage.com",
+                  "Stirling.com",
                 )}
                 value={
                   status?.cloudUp == null

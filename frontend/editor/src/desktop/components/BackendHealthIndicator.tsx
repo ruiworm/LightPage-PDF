@@ -52,6 +52,8 @@ export const BackendHealthIndicator: React.FC<BackendHealthIndicatorProps> = ({
     [checkHealth],
   );
 
+  if (status === "stopped" && !isOnline) return null;
+
   return (
     <Tooltip label={label} position="left" offset={12} withArrow withinPortal>
       <Box

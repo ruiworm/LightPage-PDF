@@ -242,9 +242,7 @@ it("reuses a ready PDF editor without duplicating the permanent tab", async () =
   });
   renderBar();
   expect(screen.getAllByRole("button", { name: "Edit" })).toHaveLength(1);
-  expect(
-    screen.queryByRole("button", { name: "Editor", exact: true }),
-  ).toBeNull();
+  expect(screen.queryByRole("button", { name: "Editor" })).toBeNull();
   await userEvent.click(screen.getByRole("button", { name: "Edit" }));
   expect(setCurrentView).toHaveBeenCalledWith("custom:pdfTextEditor");
   expect(handleToolSelect).not.toHaveBeenCalled();

@@ -42,7 +42,7 @@ export default function SpringLoginForm({
   state,
   logoSrc,
   logoDarkSrc,
-  logoAlt = "LightPage PDF",
+  logoAlt = "PageWing PDF",
   oauthCtaPrefix,
   oauthUseNewStyle,
   showEmailForm,

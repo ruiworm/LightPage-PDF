@@ -1,6 +1,6 @@
 import React from "react";
 import { useMantineColorScheme } from "@mantine/core";
-import { useLogoAssets } from "@app/hooks/useLogoAssets";
+import { brandAssets } from "@app/constants/brandAssets";
 
 interface WordmarkProps extends React.ImgHTMLAttributes<HTMLImageElement> {
   alt?: string;
@@ -10,7 +10,7 @@ interface WordmarkProps extends React.ImgHTMLAttributes<HTMLImageElement> {
 export function Wordmark({ alt = "", muted = false, ...props }: WordmarkProps) {
   const { colorScheme } = useMantineColorScheme();
   const isDark = colorScheme === "dark";
-  const { wordmark } = useLogoAssets();
+  const { wordmark } = brandAssets;
 
   // light: black text (standard) or grey text (muted)
   // dark:  white text for both variants

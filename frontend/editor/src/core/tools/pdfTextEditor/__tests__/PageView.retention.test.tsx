@@ -46,6 +46,7 @@ const page: PageSnapshot = {
   width: 100,
   height: 140,
   revision: 1,
+  dirty: false,
   runs: [],
   images: [],
   shapes: [],

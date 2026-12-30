@@ -17,7 +17,7 @@ if [[ -e "$tools/bin/tesseract" || -e "$tools/LibreOffice.app" ]]; then
 fi
 
 brew install tesseract poppler dylibbundler
-brew install --cask libreoffice
+env -u HOMEBREW_NO_INSTALL_FROM_API brew install --cask libreoffice
 mkdir -p "$tools/bin" "$tools/lib" "$tools/tessdata" "$tools/notices"
 cp -R /Applications/LibreOffice.app "$tools/LibreOffice.app"
 
@@ -48,7 +48,7 @@ a5fcb6f0db1e1d6d8522f39db4e848f05984669172e584e8d76b6b3141e1f730  chi_sim.traine
 CHECKSUMS
 )
 cp "$(brew --prefix tesseract)/share/tessdata/pdf.ttf" "$tools/tessdata/"
-brew info --json=v2 tesseract poppler libreoffice > "$tools/notices/components.json"
+env -u HOMEBREW_NO_INSTALL_FROM_API brew info --json=v2 tesseract poppler libreoffice > "$tools/notices/components.json"
 for package in $(brew deps --formula --recursive tesseract poppler) tesseract poppler; do
   prefix="$(brew --prefix "$package")"
   mkdir -p "$tools/notices/$package"

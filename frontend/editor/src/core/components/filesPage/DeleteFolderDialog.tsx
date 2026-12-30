@@ -46,7 +46,7 @@ export function DeleteFolderDialog({
       onClose={onClose}
       title={
         isMount
-          ? t("filesPage.unmountFolderTitle", "Unmount from LightPage?")
+          ? t("filesPage.unmountFolderTitle", "Unmount from PageWing?")
           : t("filesPage.deleteFolderTitle", "Delete folder?")
       }
       centered
@@ -85,7 +85,7 @@ export function DeleteFolderDialog({
                 )
               : t(
                   "filesPage.deleteFolderKeepHint",
-                  "Files inside will be moved to LightPage library.",
+                  "Files inside will be moved to PageWing library.",
                 )}
           </Text>
         )}

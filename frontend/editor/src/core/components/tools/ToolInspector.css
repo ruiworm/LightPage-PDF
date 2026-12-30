@@ -229,18 +229,12 @@
   font-variant-numeric: tabular-nums;
 }
 
-.tool-inspector[data-tool="redact"] .file-redaction-intro {
-  display: none;
-}
-
 .tool-inspector .file-redaction-settings {
   padding: 1rem;
 }
 
 .tool-inspector .file-redaction-actions {
-  padding-block: 1rem;
-  margin-block: 1rem;
-  border-block: 1px solid var(--c-border-subtle);
+  padding-block: 0.625rem;
 }
 
 .tool-inspector .file-redaction-tabs {
@@ -263,21 +257,6 @@
   color: var(--c-text);
 }
 
-.tool-inspector .file-redaction-method {
-  padding: 0.75rem;
-  border-radius: 0.75rem;
-}
-
-.tool-inspector .file-redaction-method:has(input:checked) {
-  background: var(--c-primary-subtle);
-}
-
-.tool-inspector .file-redaction-method strong,
-.tool-inspector .file-redaction-fieldset legend {
-  font-size: 0.8125rem;
-}
-
-.tool-inspector .file-redaction-method small,
 .tool-inspector .file-redaction-note {
   font-size: 0.75rem;
 }

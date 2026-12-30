@@ -1,7 +1,7 @@
 {
   "$schema": "../../node_modules/@tauri-apps/cli/config.schema.json",
-  "productName": "LightPage PDF",
-  "mainBinaryName": "LightPage-PDF",
+  "productName": "PageWing PDF",
+  "mainBinaryName": "PageWing-PDF",
   "version": "3.0.2",
   "identifier": "stirling.pdf.dev",
   "build": {
@@ -16,7 +16,7 @@
   "bundle": {
     "active": true,
     "createUpdaterArtifacts": true,
-    "publisher": "LightPage PDF",
+    "publisher": "PageWing PDF",
     "targets": ["deb", "rpm", "appimage", "dmg", "app", "msi"],
     "icon": [
       "icons/windows/app.ico",
@@ -52,8 +52,8 @@
         "upgradeCode": "3305fba9-7e5e-5c09-bc71-eca0a65f4fee",
         "bannerPath": "windows/wix/banner.bmp",
         "dialogImagePath": "windows/wix/dialog.bmp",
-        "fragmentPaths": ["windows/wix/provisioning.wxs"],
-        "componentGroupRefs": ["ProvisioningComponentGroup"]
+        "fragmentPaths": ["windows/wix/thumbnail.wxs"],
+        "componentGroupRefs": ["ThumbnailComponentGroup"]
       }
     },
     "macOS": {
@@ -76,11 +76,6 @@
     },
     "fs": {
       "requireLiteralLeadingDot": false
-    },
-    "deep-link": {
-      "desktop": {
-        "schemes": ["stirlingpdf"]
-      }
     },
     "updater": {
       "endpoints": [

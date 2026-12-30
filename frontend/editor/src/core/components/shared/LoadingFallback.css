@@ -1,0 +1,33 @@
+.page-loading-status {
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 0.75rem;
+  height: 100%;
+  min-height: 5rem;
+  font-size: 0.875rem;
+  color: var(--c-text-muted);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .page-loading-status::before {
+    content: "";
+    width: 4rem;
+    height: 2px;
+    border-radius: 1px;
+    background: var(--c-primary);
+    animation: loading-breathe 1s ease-in-out 4;
+  }
+}
+
+@keyframes loading-breathe {
+  0%,
+  100% {
+    transform: scaleX(0.35);
+    opacity: 0.45;
+  }
+  50% {
+    transform: scaleX(1);
+    opacity: 1;
+  }
+}

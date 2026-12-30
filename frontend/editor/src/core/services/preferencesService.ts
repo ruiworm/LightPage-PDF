@@ -1,3 +1,4 @@
+import { DEFAULT_STARTUP_VIEW } from "@app/constants/startupView";
 import {
   type ToolPanelMode,
   DEFAULT_TOOL_PANEL_MODE,
@@ -44,7 +45,7 @@ export const DEFAULT_PREFERENCES: UserPreferences = {
   autoUnzipFileLimit: 4,
   defaultToolPanelMode: DEFAULT_TOOL_PANEL_MODE,
   sidebarToolIds: null,
-  defaultStartupView: "read",
+  defaultStartupView: DEFAULT_STARTUP_VIEW,
   defaultViewerZoom: "auto",
   theme: "system",
   toolPanelModePromptSeen: true,

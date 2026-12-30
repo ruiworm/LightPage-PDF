@@ -59,7 +59,7 @@ export function StepModalHeader({
           <div className="portal-stepmodal__brand">
             <img
               src={wordmarkLight}
-              alt="LightPage"
+              alt="PageWing"
               className="portal-stepmodal__wordmark wordmark"
             />
             <img

@@ -62,7 +62,7 @@ export function FilesToolbarBulkMenu({
             disabled={Boolean(saveToServerDisabledReason)}
             onClick={onSaveToServer}
           >
-            {t("filesPage.addToLibrary", "Add to LightPage library…")}
+            {t("filesPage.addToLibrary", "Add to PageWing library…")}
           </Menu.Item>
         )}
         {onShowDetails && (

@@ -48,7 +48,7 @@ vi.mock("react-i18next", () => ({
 vi.mock("@app/components/shared/Tooltip", () => ({
   Tooltip: ({ children }: { children: ReactNode }) => children,
 }));
-vi.mock("@app/ui/Logo", () => ({ Logo: () => <span>LightPage PDF</span> }));
+vi.mock("@app/ui/Logo", () => ({ Logo: () => <span>PageWing PDF</span> }));
 vi.mock("@app/ui/Icon", () => ({ Icon: () => null }));
 vi.mock("@app/components/shared/quickNav/QuickNavRailFooterExtensions", () => ({
   QuickNavRailFooterExtensions: () => null,
@@ -60,7 +60,17 @@ function Content() {
     <div className="app-frame">
       {state.host.appMounted && !state.host.chromeless && (
         <AppNavigationBar
-          entries={[]}
+          entries={[
+            { id: "files", label: "My files", icon: null, onClick: vi.fn() },
+            { id: "editor", label: "Editor", icon: null, onClick: vi.fn() },
+            {
+              id: "tools",
+              label: "Tool library",
+              icon: null,
+              onClick: vi.fn(),
+              current: true,
+            },
+          ]}
           onReturnHome={vi.fn()}
           onOpenSettings={vi.fn()}
           settingsActive={false}
@@ -174,4 +184,27 @@ it("releases resize subscriptions that arrive after the caption unmounts", async
   view.unmount();
   await act(async () => finish?.(state.release));
   expect(state.release).toHaveBeenCalledOnce();
+});
+
+it("shows one draggable macOS navigation row and keeps editor controls in the document", () => {
+  state.os = "macos";
+  setup();
+  const nav = screen.getByRole("navigation");
+  expect(
+    Array.from(nav.querySelectorAll("button"), (button) => button.textContent),
+  ).toEqual(["My files", "Editor"]);
+  const library = screen.getByRole("button", { name: "Tool library" });
+  expect(library.closest(".app-navigation-bar__actions")).not.toBeNull();
+  expect(library).toHaveAttribute("aria-current", "page");
+  expect(screen.getByLabelText("Workbench placement")).toHaveTextContent(
+    "document",
+  );
+  expect(document.querySelector("[data-title-bar-strip]")).toBeNull();
+  expect(screen.queryByRole("button", { name: "Minimize" })).toBeNull();
+  fireEvent.mouseDown(library, { clientX: 10, clientY: 10 });
+  fireEvent.mouseMove(document, { clientX: 20, clientY: 10 });
+  expect(state.startDragging).not.toHaveBeenCalled();
+  fireEvent.mouseDown(screen.getByRole("banner"), { clientX: 10, clientY: 10 });
+  fireEvent.mouseMove(document, { clientX: 20, clientY: 10 });
+  expect(state.startDragging).toHaveBeenCalledOnce();
 });

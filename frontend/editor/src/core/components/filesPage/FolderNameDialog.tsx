@@ -8,6 +8,7 @@ interface FolderNameDialogProps {
   opened: boolean;
   title: string;
   initialName?: string;
+  description?: string;
   submitLabel: string;
   onClose: () => void;
   onSubmit: (name: string) => void | Promise<void>;
@@ -18,6 +19,7 @@ export function FolderNameDialog({
   opened,
   title,
   initialName = "",
+  description,
   submitLabel,
   onClose,
   onSubmit,
@@ -72,6 +74,7 @@ export function FolderNameDialog({
       <Stack gap="sm">
         <TextInput
           autoFocus
+          description={description}
           value={value}
           onChange={(e) => setValue(e.currentTarget.value)}
           placeholder={t("filesPage.folderName.placeholder", "Folder name")}

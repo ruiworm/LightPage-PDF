@@ -32,62 +32,20 @@
   --titlebar-body-h: 100dvh;
 }
 
-/* The desktop title-bar row. Normal flow (first row of the frame column), so it
-   reserves its own height for the whole app and nothing below it can reach the
-   window-controls corner.
+/* macOS overlays native window buttons at the physical left edge. */
+.column[data-os="macos"] :global(.app-navigation-bar__brand) {
+  margin-left: max(90px, 5.75rem);
+}
 
-   Three columns: search sits in the fixed centre column, centred on the strip;
-   the view switcher and global actions hug it from the equal side columns, so
-   the empty space (and the OS controls) fall on the outer edges rather than
-   between the clusters. */
 .strip {
   position: relative;
-  display: grid;
-  grid-template-columns: 1fr minmax(0, 24rem) 1fr;
-  align-items: center;
-  column-gap: 8px;
   flex-shrink: 0;
-  height: var(--titlebar-h, 2.5rem);
-  padding-inline: 8px;
+  height: var(--titlebar-h);
   background: var(--c-surface);
   border-bottom: 1px solid var(--c-border-subtle);
   user-select: none;
   -webkit-user-select: none;
   z-index: 60;
-}
-
-/* The OS controls live in the reserved corners: macOS traffic lights top-left
-   (drawn by the OS over the overlay title bar), Windows controls top-right.
-   Reserve the SAME width on both sides so the centre column stays on the true
-   window midpoint whichever corner an OS actually uses. */
-.strip[data-os="macos"] {
-  padding-inline: 4.75rem;
-}
-.strip[data-os="windows"] {
-  padding-inline: 8.625rem; /* three 46px controls */
-}
-
-/* Portal targets: the view switcher hugs the search from the left column, the
-   global actions from the right; search fills the centre column. */
-.viewsSlot {
-  justify-self: end;
-  display: flex;
-  align-items: center;
-  min-width: 0;
-}
-
-.globalsSlot {
-  justify-self: start;
-  display: flex;
-  align-items: center;
-  min-width: 0;
-}
-
-.searchSlot {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  min-width: 0;
 }
 
 .controls {
@@ -149,4 +107,85 @@
 .restoreIcon {
   /* The overlapping-squares glyph reads large next to the others. */
   font-size: 13px;
+}
+
+/* The two equal columns share one selection plate. Routes outside the
+   workspace (settings and tools) leave both segments unselected. */
+.column :global(.app-navigation-bar__views) {
+  position: relative;
+  isolation: isolate;
+  padding: 2px;
+  border-radius: 9px;
+  background: color-mix(in srgb, var(--c-text) 8%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--c-text) 4%, transparent);
+}
+
+.column :global(.app-navigation-bar__views)::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset-block: 2px;
+  inset-inline-start: 2px;
+  width: calc(50% - 2px);
+  border-radius: 7px;
+  background: var(--c-surface);
+  box-shadow:
+    0 1px 3px rgb(0 0 0 / 15%),
+    0 0 0 0.5px rgb(0 0 0 / 7%);
+  opacity: 0;
+  pointer-events: none;
+}
+
+.column :global(.app-navigation-bar__views):has([aria-current="page"])::before {
+  opacity: 1;
+}
+
+.column
+  :global(.app-navigation-bar__views):has(
+    :last-child[aria-current="page"]
+  )::before {
+  transform: translateX(100%);
+}
+
+.column
+  :global(.app-navigation-bar__views):dir(rtl):has(
+    :last-child[aria-current="page"]
+  )::before {
+  transform: translateX(-100%);
+}
+
+.column :global(.app-navigation-bar__view) {
+  min-height: 1.625rem;
+  padding-inline: 0.875rem;
+  border-radius: 7px;
+  font:
+    500 0.8125rem system-ui,
+    sans-serif;
+  cursor: default;
+}
+
+.column :global(.app-navigation-bar__view)[aria-current="page"],
+.column :global(.app-navigation-bar__view):hover {
+  background: transparent;
+  color: var(--c-text);
+}
+
+.column :global(.app-navigation-bar__view):active {
+  background: color-mix(in srgb, var(--c-text) 7%, transparent);
+}
+
+.column :global(.app-navigation-bar__view)[aria-current="page"] svg {
+  color: var(--c-accent-text);
+}
+
+.column :global(.sidebar-content-fade) {
+  animation: none;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .column :global(.app-navigation-bar__views)::before {
+    transition:
+      transform var(--motion-spring),
+      opacity 110ms ease-out;
+  }
 }

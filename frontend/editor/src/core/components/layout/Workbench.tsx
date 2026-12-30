@@ -9,7 +9,8 @@ import {
 } from "react";
 import { useTranslation } from "react-i18next";
 import { Icon } from "@app/ui/Icon";
-import { Box, Loader, Center, Stack, Text } from "@mantine/core";
+import { Box } from "@mantine/core";
+import { LoadingFallback } from "@app/components/shared/LoadingFallback";
 import { Button } from "@app/ui/Button";
 import { useToolWorkflow } from "@app/contexts/ToolWorkflowContext";
 import { useViewer } from "@app/contexts/ViewerContext";
@@ -55,7 +56,6 @@ export default function Workbench() {
   // Null in every other case, which is every case in core.
   const takeover = useWorkbenchTakeover();
 
-  // Use context-based hooks to eliminate all prop drilling
   const { files: activeFiles, fileIds } = useAllFiles();
   const { workbench: currentView } = useNavigationState();
   const { actions: navActions } = useNavigationActions();
@@ -67,14 +67,11 @@ export default function Workbench() {
     setPageEditorFunctions,
     customWorkbenchViews,
     readerMode,
+    handleToolSelect,
+    selectedToolKey,
   } = useToolWorkflow();
-
-  const { handleToolSelect, selectedToolKey } = useToolWorkflow();
   const { overlay: signingOverlay } = useSigningOverlay();
 
-  // Get navigation state - this is the source of truth
-
-  // Get tool registry from context (instead of direct hook call)
   const { activeFileId } = useViewer();
   const hasFiles = activeFiles.length > 0;
   const viewerVisible =
@@ -120,15 +117,12 @@ export default function Workbench() {
   const handlePreviewClose = useCallback(() => {
     setPreviewFile(null);
     const previousMode = sessionStorage.getItem("previousMode");
-    if (previousMode === "split") {
-      // Use context's handleToolSelect which coordinates tool selection and view changes
-      handleToolSelect("split");
-      sessionStorage.removeItem("previousMode");
-    } else if (previousMode === "compress") {
-      handleToolSelect("compress");
-      sessionStorage.removeItem("previousMode");
-    } else if (previousMode === "convert") {
-      handleToolSelect("convert");
+    if (
+      previousMode === "split" ||
+      previousMode === "compress" ||
+      previousMode === "convert"
+    ) {
+      handleToolSelect(previousMode);
       sessionStorage.removeItem("previousMode");
     } else {
       setCurrentView("viewer");
@@ -146,12 +140,9 @@ export default function Workbench() {
     if (!isBaseWorkbench(currentView)) {
       // This document session is retained below, independently of the active tab.
       if (currentView === "custom:pdfTextEditor") return null;
-      const customView = customWorkbenchViews.find(
-        (view) => view.workbenchId === currentView && view.data != null,
-      );
-      if (customView) {
-        const CustomComponent = customView.component;
-        return <CustomComponent data={customView.data} />;
+      if (activeCustomView?.data != null) {
+        const CustomComponent = activeCustomView.component;
+        return <CustomComponent data={activeCustomView.data} />;
       }
     }
 
@@ -172,34 +163,23 @@ export default function Workbench() {
       // take seconds). Showing the drop zone here reads as "the click did nothing".
       if (fileIds.length > 0) {
         return (
-          <Center h="100%" w="100%">
-            <Stack align="center" gap="md">
-              <Loader size="lg" />
-              <Text c="dimmed" size="sm">
-                {t("fileManager.loadingFiles", "Loading files...")}
-              </Text>
-            </Stack>
-          </Center>
+          <LoadingFallback
+            label={t("fileManager.loadingFiles", "Loading files...")}
+          />
         );
       }
       return <LandingPage />;
     }
 
-    switch (currentView) {
-      case "fileEditor":
-      case "viewer":
-        if (!activeFileId && !previewFile) return <LandingPage />;
-        return null;
-
-      default:
-        return null;
-    }
+    const needsFile = currentView === "fileEditor" || currentView === "viewer";
+    return needsFile && !activeFileId && !previewFile ? <LandingPage /> : null;
   };
 
   return (
     <Box
       className="flex-1 h-full min-w-0 relative flex flex-col"
       data-tour="workbench"
+      data-workbench-view={viewActive ? currentView : undefined}
       style={{ backgroundColor: "var(--c-bg)", minWidth: 0 }}
     >
       {showWorkbenchBar && (
@@ -243,7 +223,6 @@ export default function Workbench() {
       <Box
         className={`flex-1 min-h-0 z-10 ${currentView === "pageEditor" ? "relative flex flex-col" : `relative ${styles.workbenchScrollable}`}`}
         style={{
-          transition: "opacity 0.15s ease-in-out",
           // Force min-width:0 so flex children (notably the files page
           // toolbar with its 5 bulk-action buttons + 2 selects + view
           // toggle) can shrink below their intrinsic content size on

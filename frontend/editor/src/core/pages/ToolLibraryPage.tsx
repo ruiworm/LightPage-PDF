@@ -99,7 +99,7 @@ export default function ToolLibraryPage() {
         title: t(`toolLibrary.groups.${group.id}`, group.title),
       }));
   const title = t("toolLibrary.title", "Tool library");
-  useDocumentMeta({ title: `${title} - LightPage PDF` });
+  useDocumentMeta({ title: `${title} - PageWing PDF` });
 
   const renderTool = (id: ToolId, tool: ToolRegistryEntry) => {
     const added = sidebarToolIds.includes(id);

@@ -1,3 +1,4 @@
+import RecoveryManager from "@app/components/tools/redact/RecoveryManager";
 import { type ReactNode } from "react";
 import { AppearanceCard } from "@app/components/shared/config/configSections/preferences/AppearanceCard";
 import { EditorDefaultsCard } from "@app/components/shared/config/configSections/preferences/EditorDefaultsCard";
@@ -33,6 +34,7 @@ export default function PreferencesSection({
           <div id="editorDefaults">
             <EditorDefaultsCard />
             {editorDefaultsSlot}
+            <RecoveryManager />
           </div>
         </div>
       </div>

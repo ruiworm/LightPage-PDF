@@ -1,11 +1,5 @@
-The outlined LightPage wordmarks use Noto Sans SC at weight 600 and Manrope at
-weight 650. Their SVG paths render locally without loading web fonts.
+The PageWing wordmark uses [Manrope](https://github.com/google/fonts/tree/main/ofl/manrope)
+at weight 720. Its SVG paths render locally without loading web fonts.
 
-The fonts are distributed under the SIL Open Font License 1.1. Their license
-files are retained here. Sources:
-
-- [Noto Sans SC](https://github.com/google/fonts/tree/main/ofl/notosanssc)
-- [Manrope](https://github.com/google/fonts/tree/main/ofl/manrope)
-
-The asset generator and its font sources are saved in the workspace's
-`branding/lightpage` directory.
+The typeface is distributed under the SIL Open Font License 1.1.
+See [Manrope-OFL.txt](./Manrope-OFL.txt) for the license.

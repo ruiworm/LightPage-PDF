@@ -18,16 +18,16 @@ export interface NewFolderButtonProps {
   disabledReason?: string | null;
   /** Set when only the server destination is unavailable; also its tooltip. */
   serverDisabledReason?: string | null;
-  /** Root library folders stay in this browser when server storage is disabled. */
+  /** Root library folders stay in the app when server storage is disabled. */
   rootFolderKind?: FolderKind;
   /** A subfolder inherits its parent's kind unless the host offers a type switch. */
   currentFolderId: FolderId | null;
   /** Keeps the type menu available inside folders; the caller validates the chosen parent. */
   allowKindSelection?: boolean;
-  /** Whether this build can put a directory on screen to be mounted. */
-  canAddLocalFolder: boolean;
+  /** Only offer the directory picker when it has no separate toolbar button. */
+  canAddLocalFolder?: boolean;
   localFolderLabel?: string;
-  onAddLocalFolder: () => void;
+  onAddLocalFolder?: () => void;
   /** False when the selected action transfers focus into an inline form. */
   returnFocus?: boolean;
   onOpenDialog: (parentId?: FolderId | null, kind?: FolderKind) => void;
@@ -43,7 +43,7 @@ export function NewFolderButton({
   size = "sm",
   trigger = "labelled",
   testId,
-  disabledReason,
+  disabledReason: blocked,
   serverDisabledReason,
   rootFolderKind = "server",
   currentFolderId,
@@ -57,6 +57,15 @@ export function NewFolderButton({
   const { t } = useTranslation();
   const iconOnly = trigger === "icon";
   const asRow = trigger === "row";
+  const showPicker =
+    canAddLocalFolder &&
+    onAddLocalFolder &&
+    (allowKindSelection || currentFolderId === null);
+  const disabledReason =
+    blocked ??
+    (!showPicker && currentFolderId === null && rootFolderKind === "server"
+      ? serverDisabledReason
+      : null);
 
   /** The sidebar's own action-row markup, so the row reads as one of its own. */
   const row = (onClick?: () => void) => (
@@ -126,7 +135,7 @@ export function NewFolderButton({
     );
   }
 
-  if ((!allowKindSelection && currentFolderId !== null) || !canAddLocalFolder) {
+  if (!showPicker) {
     const open = () =>
       currentFolderId !== null
         ? onOpenDialog()
@@ -199,7 +208,7 @@ export function NewFolderButton({
           onClick={onAddLocalFolder}
         >
           {localFolderLabel ??
-            t("filesPage.newFolderMenu.addExisting", "Add local folder")}
+            t("filesPage.newFolderMenu.addExisting", "Open folder")}
         </Menu.Item>
         <Menu.Item
           className="files-page-new-folder-option"
@@ -223,7 +232,7 @@ export function NewFolderButton({
             {rootFolderKind === "virtual"
               ? t(
                   "filesPage.folderOrigin.virtualHint",
-                  "A folder that lives only in this browser",
+                  "Only visible in PageWing on this device.",
                 )
               : (serverDisabledReason ??
                 t(

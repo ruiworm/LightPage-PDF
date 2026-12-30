@@ -63,7 +63,7 @@ export default function ApiKeys() {
       <Text size="sm" c="dimmed">
         {t(
           "config.apiKeys.intro",
-          "Use your API key to programmatically access LightPage PDF's processing capabilities.",
+          "Use your API key to programmatically access PageWing PDF's processing capabilities.",
         )}
       </Text>
 
@@ -88,7 +88,7 @@ export default function ApiKeys() {
             <Text size="sm" c="dimmed">
               {t(
                 "config.apiKeys.docsDescription",
-                "Learn more about integrating with LightPage PDF:",
+                "Learn more about integrating with PageWing PDF:",
               )}
             </Text>
             <Stack gap={4}>

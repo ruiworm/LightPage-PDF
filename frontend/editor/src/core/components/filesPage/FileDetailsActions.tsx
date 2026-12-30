@@ -123,7 +123,7 @@ export function FileDetailsActions({
                   disabled={saveToServerDisabled}
                   onClick={() => onSaveToServer?.(localOnlyFiles)}
                 >
-                  {t("filesPage.addToLibrary", "Add to LightPage library…")}
+                  {t("filesPage.addToLibrary", "Add to PageWing library…")}
                 </Menu.Item>
               </Tooltip>
             )}

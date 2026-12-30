@@ -196,7 +196,6 @@ app/proprietary/build
 common/build
 proprietary/build
 stirling-pdf/build
-frontend/editor/src-tauri/provisioner/target
 
 # Byte-compiled / optimized / DLL files
 __pycache__/
@@ -324,3 +323,4 @@ docs/type3/signatures/
 # Local screenshot artifacts from *-screenshots.spec.ts
 frontend/editor/screenshots/
 frontend/editor/src-tauri/libs/.variant
+/frontend/editor/dist-lite/

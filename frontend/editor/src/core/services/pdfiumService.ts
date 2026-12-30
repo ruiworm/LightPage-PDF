@@ -82,11 +82,11 @@ function wasmUrl(): string {
  * This is the low-level PDFium WASM interface with all C functions wrapped.
  * Prefer `withDocument()` for document-scoped work.
  */
-/** Reuses the WASM pre-compiled at boot. Every failure must reach this promise:
+/** Reuses the WASM module if already compiled. Every failure must reach this promise:
  *  `instantiateWasm` reports success by callback, so a rejection inside it leaves
  *  `init()` pending forever - and with it every thumbnail, parse and form read. */
 async function initPdfiumModule(): Promise<WrappedPdfiumModule> {
-  // Ensure eager compilation has started if PDF service is requested before idle timeout
+  // Desktop skips idle precompilation so the tools page can stay PDF-free.
   startEagerWasmCompilation();
 
   const overrides: PdfiumModuleOverrides = { locateFile: () => wasmUrl() };

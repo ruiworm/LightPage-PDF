@@ -6,7 +6,11 @@ import { constants, brotliCompress, gzip } from "node:zlib";
 import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
 import { defineConfig, loadEnv } from "vite";
-import type { Connect, PluginOption } from "vite";
+import type {
+  Connect,
+  PluginOption,
+  ResolveModulePreloadDependenciesFn,
+} from "vite";
 import tsconfigPaths from "vite-tsconfig-paths";
 // oxlint-disable-next-line no-restricted-imports -- config runs in node, before the aliases exist
 import { iconSvgr } from "./scripts/icons/svgrOptions.mts";
@@ -14,9 +18,64 @@ import { iconSvgr } from "./scripts/icons/svgrOptions.mts";
 import { localRedactionServer } from "./scripts/local-redaction-server.mts";
 import { viteStaticCopy } from "vite-plugin-static-copy";
 
+const preloadEntry: ResolveModulePreloadDependenciesFn = (
+  filename,
+  deps,
+  { hostType },
+) => (hostType === "html" ? [filename, ...deps] : deps);
+
 const gzipPromise = promisify(gzip);
 const brotliPromise = promisify(brotliCompress);
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
+
+/** Desktop has no crawler. The OCR worker loads self-contained .wasm.js variants. */
+function desktopAssets(): PluginOption {
+  const webOnly = new Set([
+    "og_images",
+    "og-metadata.json",
+    "og-metadata.saas.json",
+    "robots.txt",
+    "mockServiceWorker.js",
+  ]);
+  return {
+    name: "desktop-assets",
+    generateBundle(_, bundle) {
+      for (const chunk of Object.values(bundle)) {
+        if (chunk.type !== "chunk") continue;
+        for (const id of Object.keys(chunk.modules)) {
+          if (
+            /\/src\/(cloud|proprietary|saas|portal|portal-saas)\//.test(
+              id.replaceAll("\\", "/"),
+            )
+          ) {
+            this.error(`Web-only module in desktop build: ${id}`);
+          }
+        }
+      }
+    },
+    apply: "build",
+    // Preserve Vite's public-first order for fonts shared with the PDFium copy step.
+    writeBundle: {
+      order: "pre",
+      sequential: true,
+      async handler({ dir }) {
+        if (!dir) throw new Error("Missing desktop output directory");
+        const root = resolve(__dirname, "public");
+        await fs.cp(root, dir, {
+          recursive: true,
+          filter(source) {
+            const relative = path
+              .relative(root, source)
+              .split(path.sep)
+              .join("/");
+            if (webOnly.has(relative)) return false;
+            return !/^vendor\/redaction-ocr\/core\/[^/]+\.wasm$/.test(relative);
+          },
+        });
+      },
+    },
+  };
+}
 
 function compressStaticCopyPlugin(): PluginOption {
   return {
@@ -211,10 +270,7 @@ function subpathBareRedirectPlugin(subpath: string): PluginOption {
   };
 }
 
-// NOTE: cloud/ is a SHARED layer, not a runnable build flavor — it's compiled
-// into the saas and desktop builds. It has no entry here and no vite tsconfig;
-// it is only typechecked standalone via editor/src/cloud/tsconfig.json
-// (task frontend:typecheck:cloud) to prove it carries no saas/desktop-only deps.
+// The cloud layer is shared by web builds and has no standalone entry.
 const VALID_MODES = [
   "core",
   "proprietary",
@@ -264,6 +320,7 @@ export default defineConfig(async ({ mode, command }) => {
         ? "core"
         : "proprietary");
 
+  const desktopBuild = effectiveMode === "desktop" && command === "build";
   const tsconfigProject = TSCONFIG_MAP[effectiveMode];
 
   // Subpath the app is served under (base becomes "/<runSubpath>/"). Empty = root.
@@ -363,34 +420,35 @@ export default defineConfig(async ({ mode, command }) => {
         : []),
       viteStaticCopy({
         targets: [
-          {
-            // node_modules is hoisted to the workspace root (frontend/), so
-            // these paths walk up one level from editor/.
-            src: "../node_modules/@embedpdf/pdfium/dist/pdfium.wasm",
-            dest: "pdfium",
-          },
-          {
-            // Copy jscanify vendor files to dist
-            src: "public/vendor/jscanify/*",
-            dest: "vendor/jscanify",
-          },
-          {
-            // pdfjs-dist CMap data for CJK / non-latin glyph mapping. Required
-            // when rendering PDFs inside workers where the default DOM fetch paths
-            // aren't available.
-            src: "../node_modules/pdfjs-dist/cmaps/*",
-            dest: "pdfjs/cmaps",
-          },
-          {
-            // pdfjs-dist standard font data (Helvetica/Times/etc.) needed so
-            // workers can substitute non-embedded base 14 fonts without DOM access.
-            src: "../node_modules/pdfjs-dist/standard_fonts/*",
-            dest: "pdfjs/standard_fonts",
-          },
+          // Desktop production uses the hashed PDFium URL and the PDF.js
+          // assets shared with local redaction. Dev still needs the fixed URLs.
+          ...(desktopBuild
+            ? []
+            : [
+                {
+                  // node_modules is hoisted to the workspace root (frontend/), so
+                  // these paths walk up one level from editor/.
+                  src: "../node_modules/@embedpdf/pdfium/dist/pdfium.wasm",
+                  dest: "pdfium",
+                },
+                {
+                  // pdfjs-dist CMap data for CJK / non-latin glyph mapping. Required
+                  // when rendering PDFs inside workers where the default DOM fetch paths
+                  // aren't available.
+                  src: "../node_modules/pdfjs-dist/cmaps/*",
+                  dest: "pdfjs/cmaps",
+                },
+                {
+                  // pdfjs-dist standard font data (Helvetica/Times/etc.) needed so
+                  // workers can substitute non-embedded base 14 fonts without DOM access.
+                  src: "../node_modules/pdfjs-dist/standard_fonts/*",
+                  dest: "pdfjs/standard_fonts",
+                },
+              ]),
           {
             // Brand assets live in core; the editor serves them by URL, so
             // copy the set to the /modern-logo path its manifest, index.html
-            // and useLogoAssets resolve against.
+            // and brandAssets resolve against.
             src: "src/core/assets/brand/modern-logo/*",
             dest: "modern-logo",
           },
@@ -402,7 +460,9 @@ export default defineConfig(async ({ mode, command }) => {
         ],
       }),
       effectiveMode !== "desktop" && compressStaticCopyPlugin(),
-      prerenderOgPlugin(effectiveMode === "saas"),
+      desktopBuild
+        ? desktopAssets()
+        : prerenderOgPlugin(effectiveMode === "saas"),
     ],
     // Worker bundles are a separate Rollup pass and do NOT inherit `plugins`,
     // so without this `@app/*` resolves in the app and fails in a worker.
@@ -430,12 +490,12 @@ export default defineConfig(async ({ mode, command }) => {
       proxy: backendProxyConfig,
     },
     build: {
+      copyPublicDir: !desktopBuild,
       target: "esnext",
       modulePreload: {
         // Lazy chunks can import the entry again. An upfront link lets Vite reuse
         // its preload instead of fetching an already-running module in WebKit.
-        resolveDependencies: (filename, deps, { hostType }) =>
-          hostType === "html" ? [filename, ...deps] : deps,
+        resolveDependencies: preloadEntry,
       },
       rollupOptions: {
         output: {

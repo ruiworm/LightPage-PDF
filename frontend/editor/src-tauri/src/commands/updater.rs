@@ -3,7 +3,7 @@ use serde::{Deserialize, Serialize};
 use tauri::{AppHandle, Emitter};
 use tauri_plugin_updater::UpdaterExt;
 
-use crate::commands::connection::{read_update_mode, UpdateMode};
+use crate::commands::update_mode::{read_update_mode, UpdateMode};
 use crate::utils::add_log;
 
 /// Information about an available update.

@@ -51,9 +51,9 @@ cd "$FRONTEND_DIR/editor"
 
 # Prepare desktop env/assets before building
 npx tsx scripts/setup-env.mts --desktop
-# Build the Windows installer provisioner + thumbnail-handler (no-op on macOS/Linux).
-# The WiX fragment references these binaries, so light.exe fails to bind without them.
-node scripts/build-provisioner.mjs
+# Build the Windows installer thumbnail-handler (no-op on macOS/Linux).
+# The WiX fragment references this DLL, so light.exe fails to bind without it.
+node scripts/build-thumbnail-handler.mjs
 
 TAURI_SIGNING_PRIVATE_KEY="$PRIVATE_KEY" \
 TAURI_SIGNING_PRIVATE_KEY_PASSWORD="" \

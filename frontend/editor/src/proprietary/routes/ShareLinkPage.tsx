@@ -227,7 +227,7 @@ export default function ShareLinkPage() {
                   loading={isWorking}
                   disabled={!canOpen}
                 >
-                  {t("storageShare.openInApp", "Open in LightPage PDF")}
+                  {t("storageShare.openInApp", "Open in PageWing PDF")}
                 </Button>
                 <Button
                   variant="secondary"

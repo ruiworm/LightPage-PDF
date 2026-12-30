@@ -196,10 +196,10 @@ foreach ($required in $taskRequired) {
     if (-not (Test-Path -LiteralPath (Join-Path $taskTools $required))) { throw "Bundled component missing: $required" }
 }
 @'
-LightPage PDF document components
+PageWing PDF document components
 
-LibreOffice 26.2.6: https://www.libreoffice.org/ (MPL-2.0; see libreoffice/licenses and CREDITS files).
-Source: https://download.documentfoundation.org/libreoffice/src/26.2.6/
+LibreOffice 26.2.7: https://www.libreoffice.org/ (MPL-2.0; see libreoffice/licenses and CREDITS files).
+Source: https://download.documentfoundation.org/libreoffice/src/26.2.7/
 Tesseract 5.5.3: https://github.com/tesseract-ocr/tesseract/tree/5.5.3 (Apache-2.0; see tesseract license files, including dependency notices).
 Poppler Windows 26.09.0-0: https://github.com/oschwartz10612/poppler-windows/releases/tag/v26.09.0-0
 Source: https://poppler.freedesktop.org/ (GPL-2.0-or-later; see poppler/Library/share and included license files).

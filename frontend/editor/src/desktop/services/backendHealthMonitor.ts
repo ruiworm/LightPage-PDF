@@ -19,15 +19,23 @@ class BackendHealthMonitor {
 
     // Reflect status updates from the backend service immediately
     tauriBackendService.subscribeToStatus((status) => {
+      if (status === "stopped" || status === "starting") this.stopPolling();
       this.updateState({
         status,
-        error: status === "healthy" ? null : this.state.error,
+        error:
+          status === "unhealthy"
+            ? i18n.t("backendHealth.offline", "Backend Offline")
+            : null,
         message:
-          status === "healthy"
-            ? i18n.t("backendHealth.online", "Backend Online")
-            : (this.state.message ??
-              i18n.t("backendHealth.offline", "Backend Offline")),
+          status === "starting"
+            ? i18n.t("backendHealth.checking", "Checking backend status...")
+            : status === "healthy"
+              ? i18n.t("backendHealth.online", "Backend Online")
+              : status === "unhealthy"
+                ? i18n.t("backendHealth.offline", "Backend Offline")
+                : null,
       });
+      if (status === "healthy" && this.listeners.size) this.ensurePolling();
     });
   }
 
@@ -54,25 +62,38 @@ class BackendHealthMonitor {
   }
 
   private ensurePolling() {
-    if (this.intervalId !== null) {
+    if (!tauriBackendService.getBackendUrl() || this.intervalId !== null) {
       return;
     }
-    void this.pollOnce();
-    this.intervalId = setInterval(() => {
-      void this.pollOnce();
-    }, this.intervalMs);
+    document.addEventListener("visibilitychange", this.onVisibility);
+    this.onVisibility();
   }
 
+  private onVisibility = () => {
+    if (this.intervalId !== null) clearInterval(this.intervalId);
+    if (!document.hidden && this.intervalId !== null) void this.pollOnce();
+    this.intervalId = setInterval(
+      () => {
+        void this.pollOnce();
+      },
+      document.hidden ? 30_000 : this.intervalMs,
+    );
+  };
+
   private stopPolling() {
-    if (this.intervalId) {
-      clearInterval(this.intervalId);
-      this.intervalId = null;
-    }
+    document.removeEventListener("visibilitychange", this.onVisibility);
+    if (this.intervalId !== null) clearInterval(this.intervalId);
+    this.intervalId = null;
   }
 
   private async pollOnce(): Promise<boolean> {
     try {
       const healthy = await tauriBackendService.checkBackendHealth();
+      const status = tauriBackendService.getBackendStatus();
+      if (!healthy && (status === "starting" || status === "stopped")) {
+        this.updateState({ status, error: null });
+        return false;
+      }
       if (healthy) {
         this.updateState({
           status: "healthy",
@@ -112,9 +133,8 @@ class BackendHealthMonitor {
     };
   }
 
-  getSnapshot(): BackendHealthState {
-    return this.state;
-  }
+  getSnapshot = (): BackendHealthState => this.state;
+  getServerSnapshot = this.getSnapshot;
 
   async checkNow(): Promise<boolean> {
     return this.pollOnce();

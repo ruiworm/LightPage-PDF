@@ -241,7 +241,7 @@ export const FileItem = React.memo(function FileItem({
     if (needsBytes && dataUnavailable)
       return t(
         "fileSidebar.fileItem.dataLostTooltip",
-        "This browser lost this file's contents. Upload it again to keep working with it.",
+        "The file contents are unavailable. Add the original file again to continue.",
       );
     return null;
   };
@@ -343,7 +343,7 @@ export const FileItem = React.memo(function FileItem({
               <Tooltip
                 label={t(
                   "fileSidebar.fileItem.dataLostTooltip",
-                  "This browser lost this file's contents. Upload it again to keep working with it.",
+                  "The file contents are unavailable. Add the original file again to continue.",
                 )}
                 withArrow
                 position="top"

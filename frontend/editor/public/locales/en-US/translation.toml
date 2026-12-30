@@ -2169,10 +2169,6 @@ dashboard = "Dashboard"
 events = "Audit Events"
 export = "Export"
 
-[auth]
-accessDenied = "Access Denied"
-insufficientPermissions = "You do not have permission to perform this action."
-
 [auth.callback]
 alreadySignedIn = "Already signed in! Redirecting..."
 backToLogin = "Back to login"
@@ -2469,15 +2465,9 @@ offline = "Backend Offline"
 online = "Backend Online"
 starting = "Backend starting up..."
 unavailable = "Backend is unavailable"
-wait = "Please wait for the backend to finish launching and try again."
 
 [backendHealth.restart]
-attempting = "Attempting to restart... ({{attempt}}/{{max}})"
-failedBody = "The local backend could not be recovered. Please restart the app."
 failedTitle = "Backend failed to restart"
-stoppedTitle = "Backend stopped unexpectedly"
-successBody = "The local backend is back online."
-successTitle = "Backend restarted"
 
 [backendStartup]
 notFoundTitle = "Backend not found"
@@ -3547,76 +3537,8 @@ will = "Will"
 work-instruction = "Work instruction"
 work-order = "Work order"
 
-[classificationDemo]
-folderName = "Downloads"
-
-[classificationDemo.buttons]
-done = "Done"
-notNow = "Not now"
-skip = "Skip"
-stop = "Stop"
-
 [classificationDemo.chart]
-centre = "documents"
-hint = "Select a slice to see the document types behind it."
 label = "Documents by type: {{summary}}"
-noTypes = "These documents did not match a known type."
-
-[classificationDemo.defaultApp]
-body = "Make Stirling your default PDF app. Every PDF you open, from email, your browser, or your desktop, lands here, ready to read or edit. You can change this any time in Settings."
-cta = "Make Stirling my default"
-title = "Open every PDF in Stirling"
-
-[classificationDemo.followUp]
-background = "This runs in the background. The ring on the left shows progress."
-restCta = "Process the rest"
-serverCredits = "Your connected server manages credits for processing these files."
-title = "Want to keep going? You have {{count}} more PDFs in your Downloads folder."
-
-[classificationDemo.groups]
-other = "Other"
-
-[classificationDemo.offer]
-body = "Classify and organise the {{count}} most recent PDFs in your Downloads folder by type."
-cta = "Process my Downloads folder"
-privacy = "Your PDFs stay on this device. Your connected server records processing usage."
-title = "See what Stirling can do with a whole folder"
-
-[classificationDemo.phase]
-finishing = "Finishing up..."
-gathering = "Gathering PDF files..."
-processing = "Processing file {{done}}/{{total}}..."
-reading = "Reading Downloads folder..."
-
-[classificationDemo.processing]
-counts = "of {{total}} PDFs processed"
-
-[classificationDemo.results]
-documentCount_one = "{{count}} PDF"
-documentCount_other = "{{count}} PDFs"
-failedBody = "Stirling could not read your Downloads folder. Nothing on your computer was changed."
-failedTitle = "That did not finish"
-heading = "Your Downloads, sorted"
-summary = "Stirling read {{documents}} and sorted them into {{types}}."
-typeCount_one = "{{count}} type"
-typeCount_other = "{{count}} types"
-
-[classificationDemo.ring]
-done = "{{folder}} classified"
-doneDetail = "{{count}} PDFs sorted by type"
-progress = "{{done}} of {{total}} PDFs ({{percent}}%)"
-running = "Classifying {{folder}}"
-
-[classificationDemo.status]
-checked = "Checked {{checked}} of {{total}} files..."
-checking = "Checking each file's name and date..."
-connecting = "Connecting your Downloads folder..."
-library = "Adding it to your file library..."
-listing = "Listing the files in Downloads..."
-picking = "Looking for the {{count}} most recent PDFs..."
-
-[cloudBadge]
-tooltip = "This operation will use your cloud credits"
 
 [color.eyeDropper]
 tooltip = "Pick color from screen"
@@ -3636,7 +3558,6 @@ close = "Close"
 codeSample = "Code sample"
 collapse = "Collapse"
 confirm = "Confirm"
-continue = "Continue"
 copied = "Copied!"
 copy = "Copy"
 copyCode = "Copy code"
@@ -4290,20 +4211,10 @@ title = "Default App Set"
 saveFilesTitle_one = "Save {{count}} file"
 saveFilesTitle_other = "Save {{count}} files"
 
-[desktop.saasError]
-body = "This tool requires cloud processing but encountered an error: {{error}}. Please check your connection and try again."
-title = "Cloud Processing Failed"
-
 [desktop.titleBar]
 maximize = "Maximize"
 minimize = "Minimize"
 restore = "Restore"
-
-[desktopBilling]
-description = "Manage usage and billing in your browser. Sign in with the same Stirling account you use here."
-open = "Open Usage & Billing in browser"
-openFailed = "Could not open Usage & Billing. Check your connection and try again."
-selfHostedDescription = "Manage usage and billing on your connected server in your browser. Sign in with your server owner account."
 
 [desktopFileLink]
 saveAs = "Save as…"
@@ -4637,7 +4548,6 @@ addMatches = "Find and add matches"
 cancel = "Cancel"
 categoriesTitle = "Information to identify"
 chooseResultFile = "Choose an analysed file"
-contextDetection = "Names, organizations, and addresses are detected using local Chinese entity recognition, field context, and dictionaries. Review the results and add missing items with search or manual selection."
 currentFileUnscanned = "The open file has not been analysed. Scan it or open an analysed file."
 dictionary = "Custom dictionary"
 dictionaryLocal = "The dictionary is saved locally. Preserved phrases are skipped automatically; manual additions still apply."
@@ -4648,16 +4558,17 @@ drawRegion = "Draw region"
 export = "Export"
 exportAll = "Export all"
 exportArchive = "Redacted files"
+exportConfirm = "Export {{count}} file(s) with {{selected}} selected match(es) and {{pending}} match(es) still needing review? Unselected matches will not be redacted."
 exported = "Exported {{count}} files. The originals are preserved."
+exportSummary = "Current file: {{selected}} selected · {{pending}} need review. Review the results before exporting."
 fileCount = "{{count}} files to process"
 filter = "Filter matches"
 finishDrawing = "Finish drawing"
 hitCount = "{{count}} matches · {{selected}} selected"
-intro = "Identify sensitive information, review the matches, and export a redacted copy."
-local = "Processed entirely on this device"
 method = "Redaction method"
 needsReview = "Needs review · click to confirm"
 ner = "Enhanced name, organization and address recognition (local)"
+noFilteredHits = "No matches in this filter. Choose another filter to see other results."
 noHits = "No matches. Adjust the categories or add a phrase using search."
 occurrences = "{{count}} matches"
 ocr = "Recognize text in scans and images"
@@ -4672,13 +4583,14 @@ preview = "Redacted preview"
 redo = "Redo"
 replacement = "Replacement for {{value}}"
 requiredWords = "Words to redact"
+rescanConfirm = "Scanning again replaces the current results, including selections and manual regions. Continue?"
 resultFile = "View detection results"
+reviewInstructions = "Review the detected matches below. Select what to redact, inspect uncertain results, and add any missing regions before exporting."
 saveToDictionary = "Save to the redaction dictionary"
 scan = "Identify sensitive data"
 scanAgain = "Scan again"
 scanFirst = "Start a scan to review matches here."
 searchAdded = "Added {{count}} matches."
-searchDescription = "Search all files in this session for an exact phrase. Existing matches are not duplicated."
 searchText = "Phrase to find"
 selectAll = "Select all"
 selectNone = "Deselect all"
@@ -4688,7 +4600,6 @@ toggleGroup = "Redact all occurrences of {{value}}"
 toggleOccurrence = "Redact occurrence {{index}}"
 uncertain = "Uncertain, not selected"
 undo = "Undo"
-visualRegions = "Use Draw region in the right tool panel to permanently cover stamps, fingerprints, faces, and QR/barcodes."
 wordLayoutUnavailable = "Layout preview is unavailable. Switch to Text review."
 wordOtherPart = "Header, footer, or note"
 
@@ -4716,6 +4627,18 @@ social = "Social"
 url = "URL"
 vin = "VIN"
 
+[fileRedaction.blackout]
+choose = "Choose recovery folder"
+conflict = "Recovery stopped because page markers are missing or duplicated, or the layout or black boxes changed."
+failed = "Check folder permissions, the matching recovery file and key, and that the PDF opens correctly."
+folderError = "Allow folder access in the desktop app or a browser supporting writable folders."
+input = "Select an edited PDF to restore automatically"
+note = "PDF only. Keep the automatic backup and key private."
+pick = "Choose PDF"
+saved = " Recovery data and key saved automatically."
+title = "Restore blackouts"
+wait = "Working…"
+
 [fileRedaction.categories]
 account = "Account / card"
 address = "Address"
@@ -4741,6 +4664,9 @@ url = "URL"
 vin = "VIN"
 
 [fileRedaction.errors]
+BLACKOUT_EMPTY = "Select at least one region to black out."
+BLACKOUT_PDF = "Recoverable blackout supports PDF files only."
+BLACKOUT_WRITE = "Recovery data not saved. Select a writable recovery folder and retry."
 EXPORT_FAILED = "Export failed. Please retry."
 FILE_TOO_LARGE = "Files up to 100 MB are supported."
 FILE_UNSUPPORTED = "Add a PDF, DOCX, XLSX, CSV, or supported image."
@@ -4763,6 +4689,7 @@ alias = "Jane Smith → Person1"
 blackout = "Remove the original and cover the region in black"
 full = "Jane Smith → ***"
 partial = "13812345678 → 138****5678"
+reversible = "Save recovery data automatically for PDFs"
 
 [fileRedaction.filters]
 all = "All matches"
@@ -4784,6 +4711,7 @@ alias = "Replace with aliases"
 blackout = "Permanent blackout"
 full = "Full masking"
 partial = "Partial masking"
+reversible = "Recoverable blackout"
 
 [fileRedaction.progress]
 export = "Creating redacted copy"
@@ -4797,12 +4725,9 @@ download = "Download restored files"
 instructions = "Select a saved recovery file and the matching, unchanged redacted documents. For multiple exports, extract the downloaded ZIP first. Earlier outputs without recovery data cannot be restored."
 invalid = "The recovery file is invalid or damaged. Select the original recovery file."
 mismatch = "The documents do not match this recovery file, or have been modified. Select the matching exported documents."
-note = "Recovery files contain the full original documents and alias mappings to preserve formatting. Keep them separately; do not share them with the redacted documents."
 recoveryFile = "Recovery file (.lp-restore)"
 redactedFiles = "Matching redacted documents"
 run = "Restore originals"
-save = "Save alias recovery file"
-saved = "Recovery file saved. Keep it separately from the redacted documents."
 title = "Restore aliases"
 
 [fileRedaction.sources]
@@ -4828,9 +4753,29 @@ sheet = "Worksheet"
 toggle = "Toggle redaction for this cell"
 
 [fileRedaction.tabs]
-results = "Matches"
+restore = "Restore"
+results = "Review"
 search = "Search"
-settings = "Settings"
+settings = "Redact"
+
+[fileRedaction.vault]
+ambiguous = "Several originals match this file. Automatic recovery stopped to avoid restoring the wrong one."
+auto = "Select the redacted file. PageWing matches it with local recovery data automatically. Alias files must be unchanged."
+backup = "Encrypted backup (.lp-backup)"
+confirm = "Delete recovery data for {{name}}? Without a backup you will no longer be able to restore it."
+export = "Export encrypted backup"
+failed = "Check storage access, backup integrity and the password, then try again."
+import = "Import backup"
+imported = "Backup imported. Existing records were kept."
+legacy = "Use a previous recovery file or folder"
+missing = "No usable local record found. Import a backup or use the previous recovery file or folder."
+note = "Recovery data is saved automatically on this device. Alias recovery includes the original file. Anyone using this profile can restore it."
+password = "Backup password (at least 10 characters)"
+records_one = "{{count}} recovery record"
+records_other = "{{count}} recovery records"
+title = "Recovery manager"
+warning = "Records belong to this device and profile. Export a password-protected backup before clearing app data or switching devices. Keep the password safe."
+write = "Could not save recovery data. Check device storage and key access before retrying."
 
 [fileRedaction.warnings]
 legacyWordPdf = "This legacy DOC was converted to PDF locally and will export as a redacted PDF."
@@ -4881,7 +4826,7 @@ addFiles = "Add files"
 addingFiles = "Adding files…"
 collapse = "Collapse sidebar"
 customizeGroups = "Customize groups"
-dataLostBody = "This browser lost this file's contents. Upload it again to keep working with it."
+dataLostBody = "The file contents are unavailable. Add the original file again to continue."
 dataLostTitle = "File data is unavailable"
 downloadFailed = "Download failed"
 dropToAdd = "Drop files to add"
@@ -4897,7 +4842,7 @@ uploadFailedTitle = "Upload failed"
 
 [fileSidebar.fileItem]
 dataLost = "Data lost"
-dataLostTooltip = "This browser lost this file's contents. Upload it again to keep working with it."
+dataLostTooltip = "The file contents are unavailable. Add the original file again to continue."
 delete = "Delete"
 duplicate = "Duplicate"
 moreActions = "More actions"
@@ -4988,8 +4933,8 @@ moveIntoMountCloudSkipped_one = "{{count}} server file stayed in your files. It 
 moveIntoMountCloudSkipped_other = "{{count}} server files stayed in your files. They live on the server, not on this disk."
 moveIntoMountFailed_one = "{{count}} file could not be written into the folder."
 moveIntoMountFailed_other = "{{count}} files could not be written into the folder."
-moveIntoVirtualCloudSkipped_one = "{{count}} server file was left in place. Server files can't live in browser-only folders."
-moveIntoVirtualCloudSkipped_other = "{{count}} server files were left in place. Server files can't live in browser-only folders."
+moveIntoVirtualCloudSkipped_one = "{{count}} server file was left in place. Server files can't be moved to app folders."
+moveIntoVirtualCloudSkipped_other = "{{count}} server files were left in place. Server files can't be moved to app folders."
 moveSkippedRemote_one = "{{count}} file couldn't be moved on the server (no permission or already deleted)."
 moveSkippedRemote_other = "{{count}} files couldn't be moved on the server (no permission or already deleted)."
 moveTo = "Move to…"
@@ -5016,7 +4961,6 @@ selectAll = "Select all"
 selectedCount = "{{count}} selected"
 selectedFile = "{{name}}, selected"
 selectFile = "Select file {{name}}"
-serverFolderNeedsConnection = "Sign in to Stirling Cloud or connect a self-hosted server to use server folders."
 shareManage = "Manage sharing"
 showDetails = "Show details"
 signInRequired = "Sign in to use cloud storage."
@@ -5172,10 +5116,11 @@ label = "Filters"
 
 [filesPage.folderKind]
 local = "Local folder"
-virtual = "Browser folder"
+virtual = "App folder"
 
 [filesPage.folderName]
 cancel = "Cancel"
+diskLocation = "A subfolder will be created in “{{name}}” on your computer."
 error = "Could not save folder. Try again."
 label = "Folder name"
 placeholder = "Folder name"
@@ -5183,7 +5128,7 @@ placeholder = "Folder name"
 [filesPage.folderOrigin]
 diskHint = "A folder mounted from a directory on your disk"
 serverHint = "A folder stored on the Stirling server"
-virtualHint = "A folder that lives only in this browser"
+virtualHint = "Only visible in PageWing on this device."
 
 [filesPage.moveDialog]
 cancel = "Cancel"
@@ -5199,7 +5144,7 @@ newFolderToggle = "Create new folder…"
 title = "Move to folder"
 
 [filesPage.newFolderMenu]
-addExisting = "Add local folder"
+addExisting = "Open folder"
 server = "New folder on the server"
 serverHint = "Synced to your account, available wherever you sign in."
 
@@ -5210,13 +5155,12 @@ cloudHint = "Stored on the Stirling server"
 diskFileHint = "Stored on your computer"
 diskHint = "A file in the mounted folder on your disk"
 local = "Local"
-localHint = "Not backed up"
+localHint = "Stored in PageWing on this device"
 shared = "Shared"
 sharedHint = "Shared with you via link"
 
 [filesPage.processing]
 active = "Processing folder"
-blockedNeedsConnection = "Sign in to Stirling Cloud or connect a self-hosted server to process folders."
 edit = "Edit processing..."
 nothingToRestore = "No originals to restore - these files are already their originals."
 paused = "Processing paused"
@@ -5903,7 +5847,7 @@ tags = "view,open,display,read,viewer,PDF viewer,PDF reader,open PDF,view PDF,di
 title = "Read"
 
 [home.redact]
-desc = "Identify and redact sensitive information in PDFs, Word documents, and images using aliases, masks, or manual regions."
+desc = "Find sensitive details, review them and export a copy."
 tags = "censor,blackout,hide,redact,redaction,black out,block out,remove sensitive,hide text,privacy,confidential,GDPR,PII,sensitive data,permanently remove,cover up,legal redaction"
 title = "File redaction"
 
@@ -6113,14 +6057,6 @@ terms = "Terms and Conditions"
 [licenses]
 title = "3rd Party Licenses"
 
-[localMode]
-automationUnavailable = "Sign in to Stirling Cloud or a self-hosted server to use processing folders and pipelines."
-toolUnavailable = "This tool requires an account. Sign in to Stirling Cloud or connect to a self-hosted server to use it."
-
-[localMode.toolPicker]
-message = "Sign in to unlock all tools."
-signIn = "Sign In"
-
 [login]
 accountCreatedSuccess = "Account created successfully! You can now sign in."
 backToSignIn = "Back to sign in"
@@ -6141,7 +6077,6 @@ login = "Login"
 magicLinkSent = "Magic link sent to {{email}}! Check your email and click the link to sign in."
 mfaCode = "Authentication Code"
 mfaRequired = "Two-factor code required"
-or = "Or"
 password = "Password"
 passwordChangedSuccess = "Password changed successfully! Please sign in with your new password."
 passwordResetSent = "Password reset link sent to {{email}}! Check your email and follow the instructions."
@@ -6349,12 +6284,7 @@ earlier = "Earlier"
 new = "New"
 
 [oauth.error]
-message = "Authentication was not successful. You can close this window and try again."
 title = "Authentication Failed"
-
-[oauth.success]
-message = "You can close this window and return to Stirling PDF."
-title = "Authentication Successful"
 
 [oauthConsent]
 approve = "Allow access"
@@ -6498,7 +6428,6 @@ wrapUp = "You're all set! You can replay this tour anytime - just open <strong>S
 back = "Back"
 continue = "Continue"
 download = "Download →"
-getStarted = "Get started"
 next = "Next →"
 showMeAround = "Show me around"
 skipForNow = "Skip for now"
@@ -6516,10 +6445,6 @@ title = "Download Stirling for Desktop"
 description = "Collaborate with your team"
 title = "Invite team members"
 
-[onboarding.checklist.setDefaultApp]
-description = "Open PDF files in Stirling PDF"
-title = "Make Stirling your default"
-
 [onboarding.checklist.takeTour]
 description = "See how Stirling works in a quick walkthrough"
 title = "Take the tour"
@@ -6529,11 +6454,6 @@ body = "Stirling works best as a desktop app. You can use it offline, access doc
 selectOs = "Select operating system"
 title = "Download"
 titleWithOs = "Download for {{osLabel}}"
-
-[onboarding.desktopWelcome]
-body = "There's a whole host of new changes to explore, including <strong>Agent Chat</strong>, automatic document <strong>classification</strong>, and more."
-freeLine = "The editor is now <free>completely free</free>."
-title = "Welcome to Stirling <product>Desktop</product>"
 
 [onboarding.mfa]
 authenticationCode = "Authentication code"
@@ -8029,7 +7949,6 @@ automatic = "Pipeline “{{pipeline}}” stopped during an automatic run because
 export = "Pipeline “{{pipeline}}” stopped before download because this server is out of credits."
 manage = "Open pipeline settings"
 manual = "Pipeline “{{pipeline}}” stopped when you ran it because this server is out of credits."
-openFailed = "Open the Processor on your connected server to manage this pipeline."
 pipeline = "Pipeline"
 upload = "Pipeline “{{pipeline}}” stopped after upload because this server is out of credits."
 
@@ -8061,9 +7980,6 @@ after = "so this server can finish the connection when you come back."
 and = "and"
 before = "Set"
 title = "Stirling connection not configured"
-
-[portal.accountLink.notice]
-openFailed = "Could not open your browser. Open Usage & billing on your connected server to link an account."
 
 [portal.accountLink.panel]
 instancesSub = "Self-hosted servers connected to the same team."
@@ -11700,14 +11616,6 @@ placeholder = "Enter search term..."
 searching = "Searching..."
 title = "Search PDF"
 
-[selfHosted.offline]
-hideTools = "Hide unavailable tools ▴"
-messageNoFallback = "Tools are unavailable until your server comes back online."
-messageWithFallback = "Some tools require a server connection."
-showTools = "View unavailable tools ▾"
-title = "Your Stirling-PDF server is unreachable"
-toolNotAvailableLocally = "Your Stirling-PDF server is offline and \"{{endpoint}}\" is not available on the local backend."
-
 [session]
 
 [settings]
@@ -12065,79 +11973,6 @@ people = "People"
 teams = "Teams"
 title = "Workspace"
 
-[setup.error]
-loginIncomplete = "Failed to complete login"
-noSaasServer = "No SaaS server configured"
-noServer = "No server configured"
-saasLoginFailed = "SaaS login failed"
-saasLoginIncomplete = "Failed to complete SaaS login"
-selfHostedLoginFailed = "Self-hosted login failed"
-signupIncomplete = "Failed to complete signup"
-
-[setup.login]
-connectingTo = "Connecting to:"
-oauthPending = "Opening browser for authentication..."
-orContinueWith = "Or continue with email"
-skipSignIn = "Continue without signing in"
-sso = "Single Sign-On"
-submit = "Login"
-
-[setup.login.error]
-emptyEmail = "Please enter your email"
-emptyPassword = "Please enter your password"
-emptyUsername = "Please enter your username"
-oauthFailed = "OAuth login failed. Please try again."
-
-[setup.saas]
-title = "Sign in to Stirling"
-
-[setup.selfhosted]
-changeServerLocked = "Your organization has restricted this app to a specific server"
-link = "or connect to a self-hosted account"
-subtitle = "Enter your server credentials"
-switchToLocal = "Use local tools instead"
-title = "Sign in to Server"
-
-[setup.selfhosted.unreachable]
-changeServer = "Connect to a different server"
-continueOffline = "Use local tools instead"
-message = "Could not reach {{url}}. Check that the server is running and accessible."
-retry = "Retry"
-title = "Cannot connect to server"
-
-[setup.server]
-subtitle = "Enter your self-hosted server URL"
-testing = "Testing connection..."
-title = "Connect to Server"
-useLast = "Last used server: {{serverUrl}}"
-
-[setup.server.error]
-configFetch = "Failed to fetch server configuration (status {{status}})"
-configFetchError = "Failed to fetch server configuration: {{error}}"
-dnsFailed = "Cannot resolve hostname: {{hostname}}"
-emptyUrl = "Please enter a server URL"
-httpOnly = "Server is only accessible via HTTP (not HTTPS)."
-httpsOnly = "Server is only accessible via HTTPS, not HTTP."
-invalidUrl = "Invalid URL format. Please enter a valid URL like https://your-server.com"
-methodMismatch = "Server responds to HEAD requests but not GET requests."
-networkBlocked = "No internet connectivity detected. All network requests are failing."
-serverUnreachable = "Cannot connect to server. Internet works but this specific server is unreachable."
-testFailed = "Connection test failed"
-unknown = "Unknown error"
-unreachable = "Could not connect to server"
-userAgentBlocked = "Server blocks Tauri/desktop app User-Agent but allows browser User-Agent."
-
-[setup.server.error.securityDisabled]
-body = "This server does not have login enabled. To connect to this server, you must enable authentication:"
-step1 = "Set DOCKER_ENABLE_SECURITY=true in your environment"
-step2 = "Or set security.enableLogin=true in settings.yml"
-step3 = "Restart the server"
-title = "Login Not Enabled"
-
-[setup.server.url]
-description = "Enter the full URL of your self-hosted Stirling PDF server"
-label = "Server URL"
-
 [sharedSign]
 backToSessions = "Back to sessions"
 createdOn = "Created {{date}}"
@@ -12385,7 +12220,6 @@ pleaseFillAllFields = "Please fill in all fields"
 signUp = "Sign Up"
 signUpWith = "Sign up with"
 skip = "Skip"
-subtitle = "Join Stirling PDF to get started"
 title = "Create an account"
 unableToAccessTool = "Unable to access tool: {{error}}"
 unexpectedError = "Unexpected error: {{message}}"

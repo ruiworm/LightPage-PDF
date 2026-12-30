@@ -25,6 +25,7 @@ export function RetainedView({
 
   return (
     <div
+      className="retained-view"
       aria-hidden={!visible}
       inert={!visible}
       style={{

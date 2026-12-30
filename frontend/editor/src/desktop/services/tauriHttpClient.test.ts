@@ -25,7 +25,7 @@ function lastFetchHeaders(): Record<string, string> {
   return (opts.headers ?? {}) as Record<string, string>;
 }
 
-describe("tauriHttpClient — native request origin", () => {
+describe("tauriHttpClient — local request origin", () => {
   beforeEach(() => {
     fetchMock.mockReset();
     fetchMock.mockResolvedValue(okJson());
@@ -34,32 +34,15 @@ describe("tauriHttpClient — native request origin", () => {
   afterEach(() => vi.unstubAllEnvs());
 
   test.each([true, false])(
-    "preserves auth and overrides Origin only in dev (DEV=%s)",
+    "does not spoof the webview origin (DEV=%s)",
     async (dev) => {
       vi.stubEnv("DEV", dev);
-
-      const client = create({
-        baseURL: "https://api.test",
-        headers: { "X-Browser-Id": "desktop-test" },
-      });
-
-      await client.get("/api/v1/policies", {
-        headers: { Authorization: "Bearer test-token" },
-        withCredentials: true,
-      });
-
-      expect(fetchMock).toHaveBeenCalledWith(
-        "https://api.test/api/v1/policies",
-        expect.objectContaining({
-          method: "GET",
-          credentials: "include",
-          headers: {
-            ...(dev ? { Origin: "tauri://localhost" } : {}),
-            "X-Browser-Id": "desktop-test",
-            Authorization: "Bearer test-token",
-          },
-        }),
-      );
+      const client = create({ baseURL: "http://127.0.0.1:12345" });
+      await client.get("/api/v1/config/app-config");
+      expect(fetchMock).toHaveBeenCalledOnce();
+      expect(
+        new Headers(fetchMock.mock.calls[0][1].headers).has("Origin"),
+      ).toBe(false);
     },
   );
 });

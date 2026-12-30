@@ -858,13 +858,13 @@ describe("shipped OG manifests", () => {
 
   it("gives the self-hosted home the brand card, verbatim", async () => {
     const manifest = await load("og-metadata.json");
-    expect(manifest.default.title).toBe("LightPage PDF - Make PDF effortless");
+    expect(manifest.default.title).toBe("PageWing PDF - Make PDF effortless");
     expect(manifest.default.description).toBe(
       "A free, private PDF editor you can run on any infrastructure.",
     );
     const html = injectOg(TEMPLATE, manifest.default, { isHome: true });
     expect(html).toContain(
-      '<meta name="twitter:title" content="LightPage PDF - Make PDF effortless" />',
+      '<meta name="twitter:title" content="PageWing PDF - Make PDF effortless" />',
     );
     expect(html).toContain(
       '<meta name="twitter:description" content="A free, private ' +

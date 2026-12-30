@@ -217,7 +217,7 @@ export function SoftwareUpdatesCard({
                     desktopUpdateMode.locked
                       ? t(
                           "settings.general.updates.updateBehaviorLockedDescription",
-                          "Your administrator has configured how LightPage PDF handles updates on this machine. Contact them to change this.",
+                          "Your administrator has configured how PageWing PDF handles updates on this machine. Contact them to change this.",
                         )
                       : t(
                           "settings.general.updates.updateBehaviorDescription",

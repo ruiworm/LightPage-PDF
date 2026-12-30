@@ -32,7 +32,7 @@ All COM methods are wrapped in `catch_unwind` so a malformed PDF cannot crash Ex
 
 ## Registry entries (managed by MSI)
 
-The WiX installer (`provisioning.wxs`) registers:
+The WiX installer (`thumbnail.wxs`) registers:
 
 - **CLSID** at `HKLM\SOFTWARE\Classes\CLSID\{2D2FBE3A-...}\InprocServer32` pointing to the DLL
 - **Shellex** at `HKLM\SOFTWARE\Classes\.pdf\shellex\{E357FCCD-...}` linking `.pdf` thumbnails to our CLSID
@@ -41,7 +41,7 @@ Both are automatically removed on uninstall.
 
 ## Building
 
-The DLL is built automatically as part of the Tauri build pipeline via `build-provisioner.mjs`:
+The DLL is built automatically as part of the Tauri build pipeline via `build-thumbnail-handler.mjs`:
 
 ```bash
 cd frontend

@@ -139,7 +139,6 @@ updates:
     directories:
       - /frontend/editor/src-tauri
       - /frontend/editor/src-tauri/thumbnail-handler
-      - /frontend/editor/src-tauri/provisioner
     schedule:
       interval: "weekly"
     cooldown:

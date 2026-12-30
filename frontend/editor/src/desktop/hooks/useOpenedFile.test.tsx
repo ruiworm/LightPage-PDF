@@ -3,12 +3,14 @@ import { act, renderHook, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({
+  native: true,
   getOpenedFiles: vi.fn<() => Promise<string[]>>(),
   listen: vi.fn<() => Promise<() => void>>(),
   beginLoading: vi.fn(),
   endLoading: vi.fn(),
 }));
 
+vi.mock("@tauri-apps/api/core", () => ({ isTauri: () => mocks.native }));
 vi.mock("@app/services/fileOpenService", () => ({
   fileOpenService: { getOpenedFiles: mocks.getOpenedFiles },
 }));
@@ -31,11 +33,20 @@ function deferred<T>() {
 
 beforeEach(() => {
   vi.clearAllMocks();
+  mocks.native = true;
   mocks.getOpenedFiles.mockResolvedValue([]);
   mocks.listen.mockResolvedValue(vi.fn());
 });
 
 describe("launch-file consumer lifetime", () => {
+  it("does not access a native window in a browser preview", () => {
+    mocks.native = false;
+    const { result } = renderHook(useOpenedFile);
+    expect(result.current.loading).toBe(false);
+    expect(mocks.getOpenedFiles).not.toHaveBeenCalled();
+    expect(mocks.listen).not.toHaveBeenCalled();
+  });
+
   it("does not register files returned after the consumer unmounts", async () => {
     const pop = deferred<string[]>();
     mocks.getOpenedFiles.mockReturnValue(pop.promise);

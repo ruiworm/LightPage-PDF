@@ -62,3 +62,30 @@ it("reports mismatched files without offering a restored download", async () => 
   );
   expect(screen.queryByRole("link")).not.toBeInTheDocument();
 });
+
+const local = vi.hoisted(() => vi.fn());
+vi.mock("@app/services/fileRedaction/recoveryVault", () => ({
+  restoreLocal: local,
+}));
+it("restores the open document without asking for recovery files", async () => {
+  const file = new File(["alias"], "result.pdf");
+  local.mockResolvedValue(new File(["original"], "original.pdf"));
+  const user = userEvent.setup();
+  render(
+    <MantineProvider>
+      <FileRedactionRestore localFiles={[file]} />
+    </MantineProvider>,
+  );
+  expect(
+    screen.queryByText("fileRedaction.restore.recoveryFile"),
+  ).not.toBeInTheDocument();
+  await user.click(
+    screen.getByRole("button", { name: "fileRedaction.restore.run" }),
+  );
+  expect(await screen.findByRole("link")).toHaveAttribute(
+    "download",
+    "original.pdf",
+  );
+  expect(local).toHaveBeenCalledWith(file);
+  expect(restore).not.toHaveBeenCalled();
+});

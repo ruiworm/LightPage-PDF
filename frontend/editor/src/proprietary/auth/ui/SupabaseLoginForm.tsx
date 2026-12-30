@@ -21,7 +21,7 @@ interface SupabaseLoginFormProps {
 export default function SupabaseLoginForm({
   state,
   logoSrc,
-  logoAlt = "LightPage PDF",
+  logoAlt = "PageWing PDF",
 }: SupabaseLoginFormProps) {
   const { t } = useTranslation();
   const {

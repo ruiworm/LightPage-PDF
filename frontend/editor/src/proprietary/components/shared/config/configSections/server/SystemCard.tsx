@@ -101,7 +101,7 @@ export function SystemCard({
                 ui: { ...settings.ui, appNameNavbar: e.target.value },
               })
             }
-            placeholder="LightPage PDF"
+            placeholder="PageWing PDF"
             disabled={!loginEnabled}
           />
         </div>

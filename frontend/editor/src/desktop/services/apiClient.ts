@@ -1,23 +1,20 @@
-/**
- * Desktop-specific API client using Tauri's native HTTP client
- * This file overrides @core/services/apiClient.ts for desktop builds
- * Bypasses CORS restrictions by using native HTTP instead of browser fetch
- */
-
+import { tryLocalPdf } from "@app/services/localPdf";
 import type { AxiosInstance } from "axios";
 import { create } from "@app/services/tauriHttpClient";
 import { handleHttpError } from "@app/services/httpErrorHandler";
 import { setupApiInterceptors } from "@app/services/apiClientSetup";
-import { getApiBaseUrl } from "@app/services/apiClientConfig";
 
 // Create Tauri HTTP client with default config
-const apiClient = create({
-  baseURL: getApiBaseUrl(),
-  responseType: "json",
-  withCredentials: false, // Desktop doesn't need credentials
-});
+const apiClient = create(
+  {
+    baseURL: "",
+    responseType: "json",
+    withCredentials: false, // Desktop doesn't need credentials
+  },
+  tryLocalPdf,
+);
 
-// Setup interceptors (desktop-specific auth and backend ready checks)
+// Setup interceptors (local backend routing)
 // Cast to AxiosInstance - Tauri client has compatible API
 setupApiInterceptors(apiClient as unknown as AxiosInstance);
 

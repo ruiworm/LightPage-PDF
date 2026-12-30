@@ -29,7 +29,7 @@ function renderButton(props: Partial<Parameters<typeof NewFolderButton>[0]>) {
 }
 
 describe("NewFolderButton", () => {
-  it("creates a browser folder without requiring server storage", async () => {
+  it("opens the name dialog directly when the toolbar has a separate folder picker", async () => {
     const { onOpenDialog } = renderButton({
       rootFolderKind: "virtual",
       serverDisabledReason: "Server storage isn't enabled.",
@@ -38,9 +38,15 @@ describe("NewFolderButton", () => {
     await userEvent.click(screen.getByRole("button", { name: "New folder" }));
 
     expect(onOpenDialog).toHaveBeenCalledWith(null, "virtual");
+    expect(screen.queryByRole("menu")).not.toBeInTheDocument();
   });
 
-  it("keeps browser creation enabled alongside disk mounts when the server is unavailable", async () => {
+  it("keeps the direct create button disabled for an unavailable server root", () => {
+    renderButton({ rootFolderKind: "server", serverDisabledReason: "Offline" });
+    expect(screen.getByRole("button", { name: "New folder" })).toBeDisabled();
+  });
+
+  it("keeps app folder creation enabled alongside disk mounts when the server is unavailable", async () => {
     const { onOpenDialog } = renderButton({
       rootFolderKind: "virtual",
       canAddLocalFolder: true,
@@ -65,7 +71,7 @@ describe("NewFolderButton", () => {
     });
 
     await userEvent.click(screen.getByRole("button", { name: "New folder" }));
-    await userEvent.click(await screen.findByText("Add local folder"));
+    await userEvent.click(await screen.findByText("Open folder"));
 
     expect(onAddLocalFolder).toHaveBeenCalled();
   });
@@ -96,7 +102,7 @@ describe("NewFolderButton in the sidebar", () => {
     );
 
     await userEvent.click(screen.getByRole("button", { name: "New folder" }));
-    await userEvent.click(await screen.findByText("Add local folder"));
+    await userEvent.click(await screen.findByText("Open folder"));
 
     expect(onAddLocalFolder).toHaveBeenCalled();
   });
@@ -142,7 +148,7 @@ describe("NewFolderButton keyboard access", () => {
     screen.getByRole("button", { name: "New folder" }).focus();
     await userEvent.keyboard("{Enter}");
 
-    await userEvent.click(await screen.findByText("Add local folder"));
+    await userEvent.click(await screen.findByText("Open folder"));
     expect(onAddLocalFolder).toHaveBeenCalled();
   });
 });

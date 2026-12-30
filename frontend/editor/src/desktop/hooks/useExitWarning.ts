@@ -1,3 +1,4 @@
+import { isTauri } from "@tauri-apps/api/core";
 import { useEffect, useRef } from "react";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { message } from "@tauri-apps/plugin-dialog";
@@ -16,6 +17,7 @@ export function useExitWarning() {
   selectorsRef.current = selectors;
 
   useEffect(() => {
+    if (!isTauri()) return;
     const appWindow = getCurrentWindow();
 
     const handleCloseRequested = async (event: {

@@ -14,7 +14,7 @@ import { useTooltipPosition } from "@app/hooks/useTooltipPosition";
 import { TooltipTip } from "@app/types/tips";
 import { TooltipContent } from "@app/components/shared/tooltip/TooltipContent";
 import { useOptionalSidebarContext } from "@app/contexts/SidebarContext";
-import { useLogoAssets } from "@app/hooks/useLogoAssets";
+import { LogoIcon } from "@app/components/shared/LogoIcon";
 import styles from "@app/components/shared/tooltip/Tooltip.module.css";
 import { Z_INDEX_OVER_FULLSCREEN_SURFACE } from "@app/styles/zIndex";
 
@@ -59,20 +59,17 @@ export interface TooltipProps {
   showCloseButton?: boolean;
 }
 
-/** Split out so only tooltips with a header need the logo and the providers behind it. */
 function TooltipHeader({
   header,
 }: {
   header: NonNullable<TooltipProps["header"]>;
 }) {
-  const { tooltipLogo } = useLogoAssets();
   return (
     <div className={styles["tooltip-header"]}>
       <div className={styles["tooltip-logo"]}>
         {header.logo || (
-          <img
-            src={tooltipLogo}
-            alt="LightPage PDF"
+          <LogoIcon
+            alt="PageWing PDF"
             style={{ width: "1.4rem", height: "1.4rem", display: "block" }}
           />
         )}

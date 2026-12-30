@@ -1,4 +1,4 @@
-# 轻页 PDF
+# PageWing PDF
 
 <!-- impeccable:product-schema 1 -->
 
@@ -37,7 +37,7 @@ web
 
 ## Brand Commitments
 
-使用已有的“轻页 PDF”名称、标志和中文界面。工具打开后的外观须与软件其他区域统一，并区别于原版的步骤式工具界面。
+使用已有的“PageWing PDF”名称、标志和中文界面。工具打开后的外观须与软件其他区域统一，并区别于原版的步骤式工具界面。
 
 ## Evidence on Hand
 
